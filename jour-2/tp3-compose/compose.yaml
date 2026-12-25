@@ -1,0 +1,6 @@
+# À compléter : il manque deux services, et l'API ne connaît ni son stockage ni l'adresse publique des liens.
+services:
+  api:
+    build: ../tp1-image-api
+    ports:
+      - "${API_PORT:-3000}:3000"
