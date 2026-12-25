@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { freePort, launch, serverFile, sleep, waitForPort, within, type Service } from "../../outils/service.ts";
+import { freePort, launch, sleep, waitForPort, within, type Service } from "../../outils/service.ts";
 
-const file = serverFile(import.meta.dirname);
+const file = join(import.meta.dirname, "serveur.ts");
 const services: Service[] = [];
 afterEach(() => Promise.all(services.splice(0).map((s) => s.kill())));
 

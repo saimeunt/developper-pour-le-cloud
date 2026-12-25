@@ -1,25 +1,22 @@
 /** Outils des tests : lancer un service comme le ferait une plateforme cloud (un processus, des variables d'environnement). */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
-import { basename, dirname, join } from "node:path";
 
-/** Un port libre de la machine. */
-export function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, () => {
-      const { port } = server.address() as { port: number };
-      server.close(() => resolve(port));
+/**
+ * Un port libre de la machine, tiré au hasard entre 20000 et 32000 : au-delà, le système attribue lui-même des
+ * ports aux connexions sortantes, et pourrait reprendre celui-ci avant que le service ne démarre.
+ */
+export async function freePort(): Promise<number> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    const free = await new Promise<boolean>((resolve) => {
+      const server = createServer();
+      server.once("error", () => resolve(false));
+      server.listen(port, () => server.close(() => resolve(true)));
     });
-  });
-}
-
-/** Le serveur à tester : `serveur.ts` à côté des tests. */
-export function serverFile(exerciseDir: string): string {
-  // EXERCICES_CIBLE sert à l'enseignant pour lancer les mêmes tests sur un autre dossier.
-  const target = process.env.EXERCICES_CIBLE;
-  return target ? join(target, basename(dirname(exerciseDir)), basename(exerciseDir), "serveur.ts") : join(exerciseDir, "serveur.ts");
+    if (free) return port;
+  }
+  throw new Error("Aucun port libre trouvé entre 20000 et 32000.");
 }
 
 export interface Service {

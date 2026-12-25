@@ -9,13 +9,15 @@ git clone https://github.com/saimeunt/developper-pour-le-cloud.git
 cd developper-pour-le-cloud
 ```
 
-De nouveaux exercices arrivent à chaque journée. Enregistrez d'abord votre travail, puis récupérez-les :
+De nouveaux exercices arrivent au fil du cours. Enregistrez d'abord votre travail, puis récupérez-les :
 
 ```sh
 git add --all
 git commit -m "Mon travail"
 git pull --no-rebase --no-edit
 ```
+
+Le dossier `slides` contient les supports du cours en PDF.
 
 ## Lancer les tests
 
@@ -32,6 +34,8 @@ Sans Node.js, ou **sous Windows sans WSL**, avec Docker (dans PowerShell, macOS 
 docker run --rm -v "${PWD}:/cours" -w /cours node:24-slim node verifier.ts 1.1
 ```
 
+À partir du jour 2, les tests pilotent eux-mêmes Docker : Node.js 24 doit être installé sur votre machine.
+
 ## Méthode
 
 1. Lire l'énoncé, puis le code de départ.
@@ -40,10 +44,13 @@ docker run --rm -v "${PWD}:/cours" -w /cours node:24-slim node verifier.ts 1.1
 
 Ne modifiez pas les fichiers de tests. Toute solution qui les fait passer est bonne : il n'y a pas une seule réponse attendue.
 
-## Jour 1
+## Comparer avec la correction
 
-| Exercice | Sujet | Durée |
-|---|---|---|
-| [1.1](jour-1/tp1-configuration/README.md) | Sortir la configuration du code | 30 min |
-| [1.2](jour-1/tp2-cycle-de-vie/README.md) | Se laisser piloter par la plateforme | 35 min |
-| [1.3](jour-1/tp3-etat/README.md) | Sortir l'état du service | 40 min |
+Après chaque journée, la correction est publiée dans une branche dédiée, `correction/jour-1` par exemple. Enregistrez votre travail (`git add` puis `git commit`), puis :
+
+```sh
+git fetch
+git diff main origin/correction/jour-1 -- jour-1    # votre travail face à la correction
+git switch correction/jour-1                        # parcourir et lancer la correction
+git switch main                                     # revenir à votre travail
+```
