@@ -1,0 +1,4 @@
+# Fourni : l'image officielle de Lambda, avec son émulateur, qui répond sur le port 8080.
+FROM public.ecr.aws/lambda/nodejs:24
+COPY package.json coeur.ts lambda.ts index.mjs ./
+CMD ["index.handler"]

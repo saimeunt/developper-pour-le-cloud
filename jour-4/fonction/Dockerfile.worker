@@ -1,0 +1,8 @@
+# Fourni : Wrangler, l'outil de Cloudflare, exécute le Worker en local dans le même moteur qu'en production (workerd).
+FROM node:24
+WORKDIR /app
+ENV WRANGLER_SEND_METRICS=false CI=true
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY wrangler.jsonc coeur.ts worker.ts ./
+ENTRYPOINT ["npx", "wrangler", "dev", "--ip", "0.0.0.0", "--port", "8787", "--show-interactive-dev-session=false"]
