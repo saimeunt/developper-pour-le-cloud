@@ -1,0 +1,4 @@
+CREATE TABLE liens (
+  code TEXT PRIMARY KEY,
+  url TEXT NOT NULL
+);

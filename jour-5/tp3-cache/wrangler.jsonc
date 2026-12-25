@@ -1,0 +1,12 @@
+// Fourni : la configuration du Worker et de ses données.
+{
+  "name": "liens-peripherie",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "liens", "database_id": "local", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "cache" }],
+  "r2_buckets": [{ "binding": "SAUVEGARDES", "bucket_name": "sauvegardes" }],
+  // Chaque nuit à 3 h (UTC), la plateforme appelle « scheduled ».
+  "triggers": { "crons": ["0 3 * * *"] },
+  "vars": { "CACHE_EN_PANNE": "non" }
+}
