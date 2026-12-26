@@ -1,0 +1,14 @@
+# TP 9.2 : le raccourcisseur en production. Version de départ : celle de la démonstration.
+services:
+  api:
+    build: .
+    ports:
+      - "${PORT_API:-3000}:3000"
+    environment:
+      JETON_ADMIN: admin
+      STOCKAGE: stockage:6379
+
+  stockage:
+    image: valkey/valkey:9-alpine
+    ports:
+      - "6379"

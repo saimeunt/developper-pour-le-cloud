@@ -1,0 +1,4 @@
+# TP 9.2 : la configuration de Prometheus, à compléter (voir jour-8/tp2-alertes/prometheus.yml).
+global:
+  scrape_interval: 5s
+scrape_configs: []
