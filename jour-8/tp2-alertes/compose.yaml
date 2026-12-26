@@ -1,0 +1,13 @@
+# Fourni : docker compose -f jour-8/tp2-alertes/compose.yaml up
+services:
+  simulateur:
+    image: node:24-slim
+    command: node /cours/tp2-alertes/simulateur.ts
+    volumes: ["..:/cours:ro"]
+    ports: ["127.0.0.1:3080:3080"]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alertes.yml:/etc/prometheus/alertes.yml:ro
+    ports: ["127.0.0.1:9090:9090"]

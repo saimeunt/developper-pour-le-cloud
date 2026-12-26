@@ -1,0 +1,10 @@
+# TP 8.2 : les alertes du raccourcisseur.
+#
+# Version de départ : une alerte au moindre problème. L'équipe a fini par couper les notifications.
+groups:
+  - name: liens
+    rules:
+      - alert: TauxErreurEleve
+        expr: http_requetes_total{statut=~"5.."} > 0
+        labels:
+          gravite: urgent
