@@ -1,0 +1,14 @@
+# TP 7.1 : l'intégration continue du raccourcisseur.
+# Version de départ : toujours verte. C'est bien le problème.
+name: Intégration
+
+on:
+  push:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install
+      - run: npm test || true

@@ -1,0 +1,23 @@
+# TP 7.2 : construire et publier l'image.
+# Version de départ : elle publie tout, tout de suite, toujours sous le même nom.
+name: Pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$MOT_DE_PASSE" | docker login "$REGISTRE" -u ci --password-stdin
+        env:
+          REGISTRE: ${{ vars.REGISTRE }}
+          MOT_DE_PASSE: ${{ secrets.REGISTRE_MOT_DE_PASSE }}
+      - run: |
+          docker build -t "$REGISTRE/liens:latest" .
+          docker push "$REGISTRE/liens:latest"
+        env:
+          REGISTRE: ${{ vars.REGISTRE }}

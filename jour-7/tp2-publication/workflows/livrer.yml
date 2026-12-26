@@ -1,0 +1,18 @@
+# TP 7.2 : donner un numéro de version à une image déjà publiée.
+name: Livrer
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Le commit dont l'image est à livrer
+        required: true
+      version:
+        description: Le numéro de version, par exemple 1.4.0
+        required: true
+
+jobs:
+  livrer:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "À écrire" && exit 1
