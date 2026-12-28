@@ -12,7 +12,7 @@ Réécrire `alertes.yml`, avec trois alertes :
 | `ReponsesLentes` | le p95 dépasse 0,5 seconde | 10 minutes | `a_traiter` |
 | `ServiceAbsent` | aucune instance ne répond | 2 minutes | `urgent` |
 
-- Un incident donne **une** alerte, quel que soit le nombre d'instances.
+- Un incident donne **une** alerte, quel que soit le nombre d'instances ou de routes touchées.
 - Calculez les taux sur les 5 dernières minutes.
 - Un service qui a complètement disparu doit alerter aussi.
 
@@ -50,5 +50,12 @@ Prometheus est sur <http://localhost:9090>, onglet *Alerts* pour les alertes. Ap
 
 ## Pour aller plus loin
 
+- L'alerte réveille, le tableau de bord aide à chercher. Lancez Grafana (image de 1,4 Go), déjà relié à Prometheus :
+
+  ```sh
+  docker compose -f jour-8/tp2-alertes/compose.yaml --profile tableaux up -d
+  ```
+
+  Sur <http://localhost:3081>, créez un tableau de quatre panneaux : le trafic, le taux d'erreur, le p95 et le nombre d'instances qui répondent. Provoquez une panne avec `/reglages` : lequel bouge en premier ? À la fin, `docker compose -f jour-8/tp2-alertes/compose.yaml --profile tableaux down`.
 - Ajoutez à chaque alerte un résumé, et un lien vers la marche à suivre.
 - L'objectif est de 99,9 % de requêtes réussies sur 30 jours. Écrivez une alerte qui prévient quand la réserve d'erreurs s'épuise trop vite.

@@ -18,6 +18,8 @@ Les trois TP complètent les **mêmes fichiers**, dans `manifestes/`. Enregistre
 docker pull kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
 ```
 
+4. TP 2.1 et 2.2 terminés, lancer une première fois `node jour-3/preparer.ts` (section suivante) : il télécharge encore metrics-server.
+
 ## Préparer le cluster
 
 Depuis le dossier des exercices :

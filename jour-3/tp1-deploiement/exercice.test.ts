@@ -41,10 +41,10 @@ describe("TP 3.1 · Premier déploiement", () => {
   it("un lien créé par l'API est suivi par le redirecteur, sur le port 80 des Services", async () => {
     ns.ensureStarted();
     const { code, lien } = await ns.createLink();
-    assert.equal(lien, `http://localhost:3001/${code}`, "BASE_URL doit valoir http://localhost:3001, l'adresse du redirecteur une fois le port redirigé.");
+    assert.equal(lien, `http://localhost:8080/${code}`, "BASE_URL doit valoir http://localhost:8080, l'adresse du redirecteur une fois le port redirigé : la valeur par défaut du service ne convient pas.");
     const res = await ns.request(`http://redirecteur/${code}`);
     assert.equal(res.status, 302, "Le redirecteur ne trouve pas le lien : utilise-t-il le même stockage que l'API ?");
-    assert.equal(res.location, "https://exemple.fr/cible");
+    assert.equal(res.location, "https://exemple.fr/cible", "Le redirecteur ne renvoie pas vers l'adresse d'origine.");
   });
 
   it("un pod supprimé est remplacé", async () => {

@@ -5,10 +5,10 @@ Le tableau de bord affiche les liens d'un client, 20 par page, avec leurs clics.
 ## Mesurer d'abord
 
 ```sh
-node jour-8/tp3-charge/charge.ts 40 5
+node jour-8/tp3-charge/charge.ts 40 5 100
 ```
 
-40 utilisateurs pendant 5 secondes. Notez le p95, le nombre de requêtes en base et le prix par page. Expliquez-les avant de modifier le code.
+40 utilisateurs pendant 5 secondes, avec 100 ms de pause entre deux pages, comme dans les tests. Sans le dernier nombre, ils enchaînent les pages sans pause. Notez le p95, le nombre de requêtes en base et le prix par page. Expliquez-les avant de modifier le code.
 
 ## À faire
 

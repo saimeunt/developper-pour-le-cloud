@@ -61,16 +61,19 @@ describe("TP 5.1 · Des images dans un stockage objet", () => {
     const read = await fetch(`${api}/${cle}`, { redirect: "manual" });
     assert.equal(read.status, 302, `GET /${cle} doit rediriger vers le stockage.`);
     const target = read.headers.get("location") ?? "";
-    assert.equal(new URL(target).origin, storage.endpoint);
+    assert.equal(new URL(target).origin, storage.endpoint, "La redirection doit mener au stockage, et non à l'API.");
     const received = await fetch(target);
-    assert.equal(received.headers.get("content-type"), "image/png");
+    assert.equal(received.headers.get("content-type"), "image/png", "Le stockage n'a pas gardé le type de l'image.");
     assert.deepEqual(new Uint8Array(await received.arrayBuffer()), content, "L'image relue diffère de l'image envoyée.");
   });
 
   it("deux envois n'écrasent jamais la même image", async () => {
-    const [a, b] = [await askUpload("image/png", 10), await askUpload("image/png", 10)];
-    assert.notEqual(a.cle, b.cle, "Deux demandes identiques reçoivent la même clé : le second client remplacerait l'image du premier.");
-    assert.match(a.cle, /^apercus\/.{16,}/, "La clé doit commencer par « apercus/ » et être impossible à deviner.");
+    const keys = [(await askUpload("image/png", 10)).cle, (await askUpload("image/png", 10)).cle, (await askUpload("image/png", 10)).cle];
+    assert.equal(new Set(keys).size, 3, "Deux demandes identiques reçoivent la même clé : le second client remplacerait l'image du premier.");
+    for (const key of keys) assert.match(key, /^apercus\/.{16,}/, "La clé doit commencer par « apercus/ » et être impossible à deviner.");
+    // Une date ou un compteur ne change que de quelques caractères d'une demande à l'autre ; le hasard en change beaucoup.
+    const changing = [...keys[0]!].filter((character, i) => keys.some((key) => key[i] !== character)).length;
+    assert.ok(changing >= 8, `Trois clés demandées à la suite se ressemblent trop, la suivante se devine :\n${keys.join("\n")}`);
   });
 
   it("l'API n'accepte que des images PNG, JPEG ou WebP, de 1 Mo au plus", async () => {
@@ -79,6 +82,8 @@ describe("TP 5.1 · Des images dans un stockage objet", () => {
       [{ type: "text/html", taille: 100 }, "une page HTML"],
       [{ type: "image/png", taille: 1_000_001 }, "plus de 1 Mo"],
       [{ type: "image/png", taille: 0 }, "une taille nulle"],
+      [{ type: "image/png", taille: -1 }, "une taille négative"],
+      [{ type: "image/png", taille: 1.5 }, "une taille qui n'est pas un nombre entier"],
       [{ type: "image/png", taille: "100" }, "une taille qui n'est pas un nombre"],
       [{ type: "image/png" }, "une taille absente"],
     ] as const) assert.equal((await ask(body)).status, 400, `Il faut refuser ${reason}.`);

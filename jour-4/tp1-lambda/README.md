@@ -39,8 +39,10 @@ node jour-4/passerelle.ts
 Et une requête, dans un troisième :
 
 ```sh
-curl -i -X POST http://localhost:8000/nettoyer -d '{"url":"https://example.com/?id=1&utm_source=lettre"}'
+curl -i -X POST http://localhost:8000/nettoyer -H "content-type: application/json" -d '{"url":"https://example.com/?id=1&utm_source=lettre"}'
 ```
+
+Sans l'en-tête `content-type`, `curl -d` annonce un formulaire : la passerelle encode alors le corps en base64.
 
 ## Indices
 

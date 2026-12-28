@@ -30,9 +30,12 @@ kubectl get pods --watch
 - Une cible en pourcentage se calcule par rapport à ce que le conteneur **réserve** (`requests`).
 - `kubectl get hpa` affiche `<unknown>` pendant une minute environ : c'est normal.
 - Quand un pod s'arrête, deux choses se passent **en même temps** : il reçoit SIGTERM, et le cluster apprend qu'il ne faut plus lui envoyer de trafic. Que se passe-t-il si le pod est le plus rapide ?
+
+### Si vous êtes bloqué
+
 - `lifecycle.preStop` s'exécute avant SIGTERM. L'image du redirecteur ne contient ni shell ni commande `sleep`, mais Kubernetes a sa propre action `sleep`.
 
 ## Pour aller plus loin
 
-- Une version qui ne marche pas : `kubectl set image deployment/api api=api-liens:9.9`. L'API répond-elle encore ? Revenez en arrière avec `kubectl rollout undo deployment/api`.
+- Annulez ce que vous avez fait pour l'arrêt des pods, et relancez les tests plusieurs fois. Échouent-ils toujours ? Qu'en conclure sur un tel défaut en production ?
 - Envoyez assez de requêtes au redirecteur pour que `kubectl get hpa --watch` ajoute des pods.

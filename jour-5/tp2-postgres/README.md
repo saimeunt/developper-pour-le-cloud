@@ -6,7 +6,7 @@ La base de production contient 2 000 liens et 200 000 clics. Elle a trois probl�
 
 Compléter `migrations/002-evolution.sql`. Le fichier 001 est déjà appliqué en production : ne le modifiez pas.
 
-1. La requête de `statistiques.sql` ne parcourt plus toute la table `clics`.
+1. La requête de `statistiques.sql` ne lit plus que les clics utiles : ceux de ce lien, pendant ces 30 jours. Ni toute la table, ni tout l'historique du lien.
 2. La base refuse deux clics de même `evenement`. Elle contient déjà des doublons : gardez un exemplaire de chacun.
 3. `liens` reçoit une colonne `proprietaire`, jamais nulle ; les liens existants ont le propriétaire `inconnu`. L'**ancienne version de l'API** tourne encore pendant la mise à jour, et ne connaît pas cette colonne : ses `INSERT INTO liens (code, url)` doivent continuer de fonctionner.
 

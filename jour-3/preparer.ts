@@ -6,6 +6,8 @@
  * Tout supprimer : `kind delete cluster --name cours`.
  */
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CLUSTER = "cours";
@@ -31,7 +33,13 @@ function run(command: string, args: string[], quiet = false): string {
 }
 const kubectl = (...args: string[]) => run("kubectl", ["--context", `kind-${CLUSTER}`, ...args]);
 
-run("docker", ["info"], true);
+// Sans délai, un moteur figé laisserait ce programme muet.
+const engine = spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL" });
+if (engine.status !== 0) {
+  const missing = engine.error && "code" in engine.error && engine.error.code === "ENOENT";
+  console.error(missing ? "La commande « docker » est introuvable. Docker est-il installé ?" : `Docker ne répond pas : est-il lancé ?\n${engine.stderr ?? ""}`);
+  process.exit(1);
+}
 
 if (run("kind", ["get", "clusters"], true).split("\n").includes(CLUSTER)) run("kind", ["export", "kubeconfig", "--name", CLUSTER], true);
 else run("kind", ["create", "cluster", "--name", CLUSTER, "--image", NODE_IMAGE, "--wait", "120s"]);
@@ -42,7 +50,17 @@ for (const [image, dir] of Object.entries(IMAGES)) {
 }
 const missing = spawnSync("docker", ["image", "inspect", STORAGE_IMAGE], { stdio: "ignore" }).status !== 0;
 if (missing) run("docker", ["pull", "--quiet", STORAGE_IMAGE]);
-run("kind", ["load", "docker-image", ...Object.keys(IMAGES), STORAGE_IMAGE, "--name", CLUSTER]);
+run("kind", ["load", "docker-image", ...Object.keys(IMAGES), "--name", CLUSTER]);
+// Image publiée pour plusieurs architectures : quand Docker utilise le magasin d'images de containerd,
+// « kind load docker-image » échoue sur elle. On charge donc une archive de la seule architecture du poste.
+const platform = run("docker", ["version", "--format", "{{.Server.Os}}/{{.Server.Arch}}"], true).trim();
+const scratch = mkdtempSync(join(tmpdir(), "cours-"));
+process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
+const archive = join(scratch, "stockage.tar");
+// « docker save --platform » n'existe qu'à partir de Docker 28 : sinon, on charge l'image telle quelle.
+const saved = spawnSync("docker", ["save", "--platform", platform, "-o", archive, STORAGE_IMAGE], { stdio: "ignore" }).status === 0;
+if (saved) run("kind", ["load", "image-archive", archive, "--name", CLUSTER]);
+else run("kind", ["load", "docker-image", STORAGE_IMAGE, "--name", CLUSTER]);
 
 // metrics-server mesure le processeur et la mémoire des pods : nécessaire à la montée en charge automatique.
 kubectl("apply", "-f", METRICS_SERVER);

@@ -22,7 +22,7 @@ node verifier.ts 6.2
 
 Le test crée la production, y met des données, puis lui applique votre version. Si votre plan détruit une ressource, il n'est pas appliqué.
 
-À la main, créez la même situation :
+À la main, repartez de zéro (`node jour-6/atelier.ts arreter`, puis supprimez les `terraform.tfstate` du dossier), et créez la même situation :
 
 ```sh
 node jour-6/atelier.ts tp2-modules/production init
@@ -49,3 +49,4 @@ node jour-6/atelier.ts tp2-modules plan
 
 - Les blocs `moved` et `import` peuvent-ils être supprimés une fois appliqués ? Et si un collègue a une vieille version de l'état ?
 - Les deux modules ont la même interface. Qu'est-ce qui reste différent entre les deux fournisseurs ?
+- Écrivez un troisième module de même interface, `stockage-azure` (<https://search.opentofu.org/provider/hashicorp/azurerm/latest>, ressources `azurerm_storage_account` et `azurerm_storage_container`). Ne l'appliquez pas : l'atelier ne simule pas Azure. Quelles variables manquent à votre interface ?

@@ -21,6 +21,8 @@ provider "aws" {
     iam            = "http://aws:5000"
     s3             = "http://aws:5000"
     secretsmanager = "http://aws:5000"
+    sns            = "http://aws:5000"
+    sqs            = "http://aws:5000"
     sts            = "http://aws:5000"
   }
 }

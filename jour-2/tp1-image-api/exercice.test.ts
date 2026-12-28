@@ -53,19 +53,20 @@ describe("TP 2.1 · Image de l'API", () => {
     try {
       await appendFile(join(copy.dir, "src/serveur.ts"), `\n// modification ${Date.now()}\n`);
       const { code, output } = await tryDocker(["build", "--progress=plain", "--output", "type=cacheonly", copy.dir]);
-      assert.equal(code, 0, output);
+      assert.equal(code, 0, `La construction échoue après une modification du code :\n${output}`);
       // Sortie de BuildKit : « #12 [build 4/6] RUN npm ci », puis « #12 CACHED » si l'étape est reprise du cache.
       const installs = [...output.matchAll(/^#(\d+) \[.*\] RUN .*npm (?:ci|install|i)\b.*$/gm)].map((match) => match[1]!);
-      assert.ok(installs.length > 0, "Aucune étape « RUN npm ci » trouvée dans le Dockerfile.");
+      assert.ok(installs.length > 0, "Aucune étape « RUN npm ci » trouvée dans le Dockerfile (les tests reconnaissent « npm ci » et « npm install »).");
       for (const step of new Set(installs)) assert.match(output, new RegExp(`^#${step} CACHED`, "m"), "« npm ci » est relancé à chaque modification du code. Dans quel ordre faut-il copier les fichiers ?");
     } finally {
       await copy.remove();
     }
   });
 
-  it("l'image pèse moins de 350 Mo", async () => {
+  it("l'image pèse moins de 500 Mo", async () => {
+    // Selon son magasin d'images, Docker compte ou non les couches compressées en plus des autres : le seuil en tient compte.
     const megabytes = Math.round(Number(await docker(["image", "inspect", image, "--format", "{{.Size}}"])) / 1e6);
-    assert.ok(megabytes < 350, `L'image pèse ${megabytes} Mo. Quelle variante de l'image « node » est plus légère ?`);
+    assert.ok(megabytes < 500, `L'image pèse ${megabytes} Mo. Quelle variante de l'image « node » est plus légère ?`);
   });
 
   it("l'image ne contient pas les dépendances de développement", async () => {

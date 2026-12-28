@@ -1,4 +1,4 @@
-# TP 9.2 · Mettre en production (85 minutes)
+# TP 9.2 · Mettre en production (85 minutes, correction comprise)
 
 Le code du raccourcisseur est terminé, dans `service/`. La démonstration a plu, et son `compose.yaml` part en production lundi. Vous êtes la dernière personne à le relire.
 
@@ -18,7 +18,7 @@ Les variables et les routes sont décrites en haut de `service/api.ts` et de `se
 Compléter `Dockerfile`, `compose.yaml` et `prometheus.yml`. Gardez les noms des services et la ligne `ports` de l'API.
 
 1. Les quatre services fonctionnent ensemble : les clics sont comptés.
-2. `docker compose up --wait` rend la main quand l'API est vraiment prête.
+2. `docker compose up --wait` rend la main quand l'API est vraiment prête, stockage compris.
 3. Le jeton vient de la variable `JETON_ADMIN`. Sans elle, le démarrage échoue.
 4. L'image ne contient pas le fichier `.env`, et l'API ne tourne pas en root.
 5. `stockage` et `compteur` ne sont pas joignables de l'extérieur.
@@ -36,6 +36,8 @@ Avancez dans l'ordre qui vous convient : chaque test est indépendant, dès que 
 node verifier.ts 9.2
 ```
 
+Pour simuler une panne, les tests tuent un processus depuis la machine qui fait tourner Docker (`--pid host`). Docker refuse cette option en mode *rootless* ou avec *Enhanced Container Isolation* : dans ce cas, demandez à l'enseignant.
+
 Pour essayer à la main, créez un fichier `.env` dans ce dossier, avec la ligne `JETON_ADMIN=un-jeton-a-moi`, puis :
 
 ```sh
@@ -50,10 +52,13 @@ Si le port 3000 est pris, ajoutez `PORT_API=3100` dans `.env`. À la fin : `dock
 - Les options de Compose : <https://docs.docker.com/reference/compose-file/services/>.
 - Une même image peut servir à deux services, avec des commandes différentes.
 - Valkey écrit de temps en temps ses données sur le disque. Que perd-on entre deux fois ? Cherchez *append-only file*.
-- Vos propres réponses des jours 2, 5 et 8 sont permises, et même conseillées.
+- Dans `compose.yaml` : `restart` choisit que faire d'un conteneur arrêté, `mem_limit` borne sa mémoire, et `${VARIABLE:?message}` refuse de démarrer sans la variable.
+- Vos propres réponses des jours 2, 5 et 8 sont permises, et même conseillées. Attention, certains noms ont changé : `JETON_ADMIN` remplace `ADMIN_TOKEN`, et `STOCKAGE`, de la forme `hôte:port`, remplace `REDIS_URL`.
 
 ## Pour aller plus loin
 
 - Écrivez l'ADR du choix de Valkey pour garder les liens. Quelles conséquences acceptez-vous ?
-- Ajoutez une sauvegarde quotidienne, et essayez de la restaurer.
+- Écrivez l'entrée du journal des versions qui annonce cette mise en production.
+- Ajoutez une sauvegarde quotidienne, et essayez de la restaurer. Reportez-la ensuite sur le schéma C4 des conteneurs vu en cours.
+- Décrivez le stockage des sauvegardes avec OpenTofu, comme au jour 6.
 - Déployez le même système dans le cluster `kind` du jour 3, puis par le pipeline du jour 7.

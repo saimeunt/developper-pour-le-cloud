@@ -33,7 +33,12 @@ Les tests durent une minute environ, davantage tant qu'il reste des échecs.
 
 - Un message reçu n'est pas supprimé : il devient invisible, et revient s'il n'est pas acquitté à temps. À quel moment peut-on dire « j'ai fini » ?
 - Chaque événement a un `id`. Où garder ceux qui sont déjà comptés, pour que tous les consommateurs les voient ?
-- Et si le consommateur s'arrête **entre** les deux écritures ? Une transaction SQLite s'ouvre avec `db.exec("BEGIN IMMEDIATE")` et se termine par `COMMIT` ou `ROLLBACK`.
+- Et si le consommateur s'arrête **entre** les deux écritures ?
+- Combien de livraisons laisser à un message avant de le rejeter ? Une seule erreur passagère ne doit pas suffire.
+
+### Si vous êtes bloqué
+
+- Une transaction SQLite s'ouvre avec `db.exec("BEGIN IMMEDIATE")` et se termine par `COMMIT` ou `ROLLBACK`.
 - Avec `INSERT OR IGNORE`, `run()` renvoie un objet dont le champ `changes` dit si une ligne a été ajoutée.
 - La file des rejets se déclare avec `deadLettersQueue`, `name` et `maxReceiveCount` : voir la [documentation d'ElasticMQ](https://github.com/softwaremill/elasticmq#automatically-creating-queues-on-startup). Choisissez 4 livraisons.
 

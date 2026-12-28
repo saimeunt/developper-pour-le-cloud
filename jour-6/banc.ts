@@ -2,7 +2,7 @@
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { docker, tryDocker, type Result } from "../outils/docker.ts";
+import { buildOnce, docker, tryDocker, type Result } from "../outils/docker.ts";
 import { sleep } from "../outils/service.ts";
 
 export interface Identity {
@@ -17,8 +17,9 @@ export interface Answer {
 const ADMIN: Identity = { id: "test", secret: "test" };
 const REGION = "eu-west-3";
 
-/** Construit l'image d'OpenTofu : long la première fois, immédiat ensuite. */
-export const buildImage = () => docker(["build", "-q", "-t", "cours-tofu", join(import.meta.dirname, "image")]);
+const IMAGE_DIR = join(import.meta.dirname, "image");
+/** Construit l'image d'OpenTofu : long la première fois, inutile ensuite. */
+export const buildImage = () => buildOnce("cours-tofu", ["Dockerfile", "tofurc", "versions.tf"].map((file) => join(IMAGE_DIR, file)), [IMAGE_DIR]);
 
 export class Bench {
   readonly name: string;

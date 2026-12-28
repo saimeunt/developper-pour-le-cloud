@@ -21,18 +21,19 @@ interface Outcome {
 async function follow(versions: [numero: string, saine: boolean][], enService: string, base = true): Promise<Outcome> {
   const state = JSON.stringify({ versions: versions.map(([numero, saine]) => ({ numero, saine })), enService, base });
   await docker(["exec", "-e", `ETAT=${state}`, container, "sh", "-c", 'printf %s "$ETAT" > /tmp/plateforme.json; : > /tmp/actions.txt']);
-  const { output } = await tryDocker(["exec", "-e", `PROCEDURE=${script}`, container, "timeout", "20", "sh", "-c", 'printf %s "$PROCEDURE" > /tmp/procedure.sh; sh /tmp/procedure.sh']);
+  const { code: exit, output } = await tryDocker(["exec", "-e", `PROCEDURE=${script}`, container, "timeout", "20", "sh", "-c", 'printf %s "$PROCEDURE" > /tmp/procedure.sh; sh /tmp/procedure.sh']);
   const actions = (await docker(["exec", container, "cat", "/tmp/actions.txt"])).split("\n").filter(Boolean);
   const { code } = await tryDocker(["exec", container, "liens", "etat"]);
   const after = JSON.parse(await docker(["exec", container, "cat", "/tmp/plateforme.json"])) as { enService: string };
   const only = (name: string) => actions.filter((action) => action.startsWith(name)).map((action) => action.slice(name.length + 1));
-  return { healthy: code === 0, version: after.enService, deployed: only("deployer"), called: only("prevenir"), output: `\nLe terminal affichait :\n${output}` };
+  return { healthy: code === 0, version: after.enService, deployed: only("deployer"), called: only("prevenir"), output: `\nLe terminal affichait :\n${output}${exit === 124 ? "\n(la procédure a été interrompue après 20 secondes : une commande ne se termine pas)" : ""}` };
 }
 
 describe("TP 9.1 · Une procédure qui marche à 3 h du matin", () => {
   before(async () => {
     assert.ok(script.trim(), "procedure.md ne contient aucun bloc de commandes « ```sh ».");
-    await docker(["run", "-d", "--name", container, "node:24-slim", "sleep", "300"]);
+    // Sans réseau : la procédure n'en a pas besoin, et l'on exécute ici ce que contient la page, quoi que ce soit.
+    await docker(["run", "-d", "--network", "none", "--name", container, "node:24-slim", "sleep", "600"]);
     await docker(["exec", container, "mkdir", "/astreinte"]);
     await docker(["cp", "-q", join(import.meta.dirname, "liens.ts"), `${container}:/astreinte/liens.ts`]);
     await docker(["exec", container, "sh", "-c", `printf '#!/bin/sh\\nexec node /astreinte/liens.ts "$@"\\n' > /usr/local/bin/liens && chmod +x /usr/local/bin/liens`]);
@@ -42,7 +43,7 @@ describe("TP 9.1 · Une procédure qui marche à 3 h du matin", () => {
   it("la dernière version est mauvaise : on revient à la précédente", async () => {
     const { healthy, version, output } = await follow([["1.8.0", false], ["1.7.2", true], ["1.7.1", true]], "1.8.0");
     assert.ok(healthy, `Le service est toujours en panne, en version ${version}.${output}`);
-    assert.equal(version, "1.7.2");
+    assert.equal(version, "1.7.2", `Le service remarche, mais en version ${version} : il fallait revenir à celle qui précède juste la version en panne.${output}`);
   });
 
   it("dans six mois, les numéros auront changé", async () => {
@@ -72,6 +73,7 @@ describe("TP 9.1 · Une procédure qui marche à 3 h du matin", () => {
   it("la version précédente ne va pas mieux : on passe la main", async () => {
     const { deployed, called, output } = await follow([["1.8.0", false], ["1.7.2", false], ["1.7.1", true]], "1.8.0");
     assert.ok(called.length > 0, `Le service est toujours en panne, et personne n'est prévenu.${output}`);
+    assert.match(called.join(" "), /1\.7\.2/, `Le message au responsable doit dire quelle version a été essayée : sinon, il recommencera.${output}`);
     assert.ok(deployed.length <= 2, `${deployed.length} déploiements de suite, en pleine nuit : mieux vaut appeler à l'aide.`);
   });
 

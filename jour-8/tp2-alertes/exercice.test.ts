@@ -11,8 +11,9 @@ let work = "";
 /** `[série, valeurs]` : les valeurs, une par minute, dans la notation de promtool (« 0+60x30 » : +60 par minute, 30 fois). */
 type Series = [series: string, values: string];
 
-/** Combien d'alertes `name` sont déclenchées à la minute `minute`, d'après le moteur de Prometheus. */
-async function firing(name: string, minute: number, series: Series[]): Promise<number> {
+/** Combien d'alertes `name` sont déclenchées à la minute `minute`, d'après le moteur de Prometheus. `severity` : seulement celles de cette gravité. */
+async function firing(name: string, minute: number, series: Series[], severity?: string): Promise<number> {
+  const labels = `alertname="${name}", alertstate="firing"${severity ? `, gravite="${severity}"` : ""}`;
   for (const expected of [0, 1, 2, 3]) {
     const test = {
       rule_files: ["/regles/alertes.yml"],
@@ -21,7 +22,7 @@ async function firing(name: string, minute: number, series: Series[]): Promise<n
         {
           interval: "1m",
           input_series: series.map(([name, values]) => ({ series: name, values })),
-          promql_expr_test: [{ expr: `count(ALERTS{alertname="${name}", alertstate="firing"}) or vector(0)`, eval_time: `${minute}m`, exp_samples: [{ labels: "{}", value: expected }] }],
+          promql_expr_test: [{ expr: `count(ALERTS{${labels}}) or vector(0)`, eval_time: `${minute}m`, exp_samples: [{ labels: "{}", value: expected }] }],
         },
       ],
     };
@@ -36,17 +37,17 @@ async function firing(name: string, minute: number, series: Series[]): Promise<n
   return 4;
 }
 
-const requests = (instance: string, status: number, perMinute: string): Series => [`http_requetes_total{job="liens", instance="${instance}", route="/:code", statut="${status}"}`, perMinute];
+const requests = (instance: string, status: number, perMinute: string, route = "/:code"): Series => [`http_requetes_total{job="liens", instance="${instance}", route="${route}", statut="${status}"}`, perMinute];
 /** Un histogramme : `fast` requêtes par minute sous 0,1 s, et `slow` entre 1 et 2,5 s. */
-function durations(instance: string, fast: number, slow: number): Series[] {
-  const bucket = (le: string, perMinute: number): Series => [`http_duree_secondes_bucket{job="liens", instance="${instance}", route="/:code", le="${le}"}`, `0+${perMinute}x60`];
+function durations(instance: string, fast: number, slow: number, route = "/:code"): Series[] {
+  const bucket = (le: string, perMinute: number): Series => [`http_duree_secondes_bucket{job="liens", instance="${instance}", route="${route}", le="${le}"}`, `0+${perMinute}x60`];
   const all = fast + slow;
   return [
     ...["0.1", "0.25", "0.5", "1"].map((le) => bucket(le, fast)),
     bucket("2.5", all),
     bucket("+Inf", all),
-    [`http_duree_secondes_sum{job="liens", instance="${instance}", route="/:code"}`, `0+${fast * 0.05 + slow * 2}x60`],
-    [`http_duree_secondes_count{job="liens", instance="${instance}", route="/:code"}`, `0+${all}x60`],
+    [`http_duree_secondes_sum{job="liens", instance="${instance}", route="${route}"}`, `0+${fast * 0.05 + slow * 2}x60`],
+    [`http_duree_secondes_count{job="liens", instance="${instance}", route="${route}"}`, `0+${all}x60`],
   ];
 }
 
@@ -83,13 +84,19 @@ describe("TP 8.2 · Des alertes qui réveillent à bon escient", { concurrency: 
 
   it("TauxErreurEleve : sans trafic, ou sans aucune erreur, pas d'alerte", async () => {
     assert.equal(await firing("TauxErreurEleve", 30, [requests("a", 302, "100x60"), requests("a", 500, "5x60")]), 0, "Il n'y a plus de trafic : aucune requête n'échoue.");
-    assert.equal(await firing("TauxErreurEleve", 30, [requests("a", 302, "0+600x60")]), 0);
+    assert.equal(await firing("TauxErreurEleve", 30, [requests("a", 302, "0+600x60")]), 0, "Aucune requête n'échoue, et l'alerte se déclenche quand même.");
   });
 
   it("un problème sur trois instances donne une alerte, et non trois", async () => {
     const instances = ["a", "b", "c"];
     assert.equal(await firing("TauxErreurEleve", 20, instances.flatMap((name) => [requests(name, 302, "0+80x60"), requests(name, 500, "0+20x60")])), 1, "Le même incident doit donner une seule alerte TauxErreurEleve.");
     assert.equal(await firing("ReponsesLentes", 30, instances.flatMap((name) => durations(name, 80, 20))), 1, "Le même incident doit donner une seule alerte ReponsesLentes.");
+  });
+
+  it("un problème sur deux routes donne une alerte, et non deux", async () => {
+    const routes = ["/:code", "/liens"];
+    assert.equal(await firing("TauxErreurEleve", 20, routes.flatMap((route) => [requests("a", 302, "0+80x60", route), requests("a", 500, "0+20x60", route)])), 1, "Le même incident touche deux routes : il doit donner une seule alerte TauxErreurEleve.");
+    assert.equal(await firing("ReponsesLentes", 30, routes.flatMap((route) => durations("a", 80, 20, route))), 1, "Le même incident touche deux routes : il doit donner une seule alerte ReponsesLentes.");
   });
 
   it("ReponsesLentes : une requête sur dix prend plus d'une seconde", async () => {
@@ -110,8 +117,11 @@ describe("TP 8.2 · Des alertes qui réveillent à bon escient", { concurrency: 
   });
 
   it("chaque alerte dit si elle est urgente", async () => {
-    const { stdout } = await tryDocker(["exec", container, "cat", "/regles/alertes.yml"]);
-    const severity = Object.fromEntries(stdout.split(/- alert:/).slice(1).map((rule) => [rule.trim().split(/\s/)[0], rule.match(/gravite:\s*["']?(\w+)/)?.[1]]));
-    assert.deepEqual(severity, { TauxErreurEleve: "urgent", ReponsesLentes: "a_traiter", ServiceAbsent: "urgent" });
+    const incidents: [name: string, severity: string, series: Series[]][] = [
+      ["TauxErreurEleve", "urgent", [requests("a", 302, "0+80x60"), requests("a", 500, "0+20x60")]],
+      ["ReponsesLentes", "a_traiter", durations("a", 80, 20)],
+      ["ServiceAbsent", "urgent", [['up{job="liens", instance="a"}', "0x60"]]],
+    ];
+    for (const [name, severity, series] of incidents) assert.equal(await firing(name, 30, series, severity), 1, `Pendant un incident, aucune alerte « ${name} » de gravité « ${severity} » : se déclenche-t-elle, et avec la bonne étiquette « gravite » ?`);
   });
 });

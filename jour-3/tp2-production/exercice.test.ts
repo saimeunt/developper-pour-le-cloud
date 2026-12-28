@@ -33,6 +33,10 @@ describe("TP 3.2 · Prêt pour la production", () => {
   it("aucun mot de passe n'est écrit dans les manifestes", async () => {
     const secrets = await ns.json<{ items: { metadata: { name: string } }[] }>("secrets");
     assert.deepEqual(secrets.items.map((s) => s.metadata.name), ["acces-stockage"], "Vos manifestes ne doivent pas créer de Secret : il finirait dans le dépôt git.");
+    const { data } = await ns.json<{ data?: Record<string, string> }>("secret", "acces-stockage");
+    const current = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [key, Buffer.from(value, "base64").toString()]));
+    // Sans montrer les valeurs : un mot de passe n'a rien à faire dans la sortie d'un test.
+    assert.ok(Object.entries(ns.secret).every(([key, value]) => current[key] === value), "Vos manifestes redéfinissent le Secret « acces-stockage » : il ne doit pas figurer dans vos fichiers.");
     for (const app of ["api", "redirecteur"]) {
       const spec = await ns.run("get", "deployment", app, "-o", "jsonpath={.spec.template.spec}");
       assert.match(spec, /acces-stockage/, `« ${app} » doit lire REDIS_URL dans le Secret « acces-stockage ».`);
@@ -51,11 +55,29 @@ describe("TP 3.2 · Prêt pour la production", () => {
     }
   });
 
+  it("api et redirecteur ont une livenessProbe et une readinessProbe", async () => {
+    for (const app of ["api", "redirecteur"]) {
+      for (const probe of ["livenessProbe", "readinessProbe"]) {
+        assert.ok(await ns.run("get", "deployment", app, "-o", `jsonpath={.spec.template.spec.containers[0].${probe}}`), `« ${app} » n'a pas de ${probe}.`);
+      }
+    }
+  });
+
   it("stockage en panne : l'API ne reçoit plus de trafic, mais n'est pas redémarrée", async () => {
     ns.ensureStarted();
     await eventually(async () => assert.ok((await ns.readyPods("api")).length >= 2, "Il faut d'abord deux pods « api » prêts."), 20_000);
+    const [pod] = await ns.pods("api");
+    const container = pod?.spec.containers[0];
+    assert.ok(container?.readinessProbe, "« api » n'a pas de readinessProbe : Kubernetes ne peut pas savoir qu'elle a perdu son stockage.");
     await ns.run("scale", "deployment/stockage", "--replicas=0");
     await eventually(async () => assert.equal((await ns.readyPods("api")).length, 0, "Sans stockage, les pods « api » se déclarent toujours prêts : quelle route interroge leur readinessProbe ?"), 60_000);
+    // La sonde peut être trop lente pour redémarrer les pods pendant ce test : on l'interroge aussi nous-mêmes.
+    const probe = container.livenessProbe?.httpGet;
+    if (probe) {
+      const port = container.ports?.find(({ name }) => name === probe.port)?.containerPort ?? probe.port;
+      const { status } = await ns.request(`http://${pod?.status.podIP}:${port}${probe.path ?? "/"}`);
+      assert.ok(status < 400, "Stockage en panne, la livenessProbe de l'API échoue : Kubernetes finira par la redémarrer, ce qui ne répare rien. Quelle route la sonde interroge-t-elle ?");
+    }
     // Une livenessProbe branchée sur le stockage redémarrerait les pods pendant ce délai.
     await sleep(35_000);
     const restarts = (await ns.pods("api")).flatMap((pod) => pod.status.containerStatuses ?? []).reduce((sum, status) => sum + status.restartCount, 0);
@@ -64,11 +86,4 @@ describe("TP 3.2 · Prêt pour la production", () => {
     await eventually(async () => assert.ok((await ns.readyPods("api")).length >= 2, "L'API ne redevient pas prête au retour du stockage."), 90_000);
   });
 
-  it("api et redirecteur ont une livenessProbe et une readinessProbe", async () => {
-    for (const app of ["api", "redirecteur"]) {
-      for (const probe of ["livenessProbe", "readinessProbe"]) {
-        assert.ok(await ns.run("get", "deployment", app, "-o", `jsonpath={.spec.template.spec.containers[0].${probe}}`), `« ${app} » n'a pas de ${probe}.`);
-      }
-    }
-  });
 });

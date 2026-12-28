@@ -15,7 +15,6 @@ Node.js 24 ou plus récent et Docker, comme au jour 2. Téléchargez les images 
 ```sh
 docker pull public.ecr.aws/lambda/nodejs:24
 docker pull softwaremill/elasticmq-native:1.7.1
-docker pull node:24
 docker pull node:24-slim
 ```
 

@@ -30,7 +30,7 @@ describe("TP 7.2 · Une image, une seule fois", () => {
 
   it("sur main, l'image est publiée sous l'identifiant du commit, et connaît sa version", async () => {
     const sha = await publish();
-    assert.equal(await bench.version(sha), sha, "GET /version doit répondre l'identifiant du commit. Comment le Dockerfile reçoit-il la version ?");
+    assert.equal(await bench.version(sha), sha, "GET /version doit renvoyer l'identifiant du commit. Comment le Dockerfile reçoit-il la version ?");
   });
 
   it("une image qui ne démarre pas n'est ni acceptée, ni publiée", async () => {
@@ -63,14 +63,25 @@ describe("TP 7.2 · Une image, une seule fois", () => {
     if (!(await bench.digest("2.0.0"))) assert.ok((await deliver(first, "2.0.0")).ok, "La livraison échoue.");
     await bench.withChange("echo '// autre version' >> src/serveur.ts", async () => {
       const second = await publish();
-      assert.notEqual(await bench.digest(second), await bench.digest(first));
+      assert.notEqual(await bench.digest(second), await bench.digest(first), "Deux commits différents ont donné la même image : chacun doit publier la sienne.");
       assert.ok(!(await deliver(second, "2.0.0")).ok, "La version 2.0.0 existait déjà : la livrer de nouveau doit échouer.");
     });
     assert.equal(await bench.digest("2.0.0"), await bench.digest(first), "La version 2.0.0 désigne maintenant une autre image.");
   });
 
-  it("livrer un commit sans image échoue, et aucun secret n'est écrit dans les fichiers", async () => {
+  it("livrer un commit sans image échoue", async () => {
     assert.ok(!(await deliver("0".repeat(40), "3.0.0")).ok, "Aucune image n'existe pour ce commit : la livraison doit échouer.");
+  });
+
+  it("une version saisie est une donnée, jamais une commande", async () => {
+    const sha = await publish();
+    // Exécutée, cette commande donnerait une version valide : INJ.
+    const run = await deliver(sha, "$(printf I-N-J | tr -d -)");
+    assert.ok(!run.output.includes("INJ") && (await bench.digest("INJ")) === undefined, "La version saisie contenait une commande, et le workflow l'a exécutée. Par où une entrée doit-elle passer pour rester une donnée ?");
+    assert.ok(!run.ok, "Ce numéro de version n'est pas valide : la livraison doit échouer.");
+  });
+
+  it("aucun mot de passe n'est écrit dans les fichiers", () => {
     for (const file of readdirSync(workflows)) assert.ok(!readFileSync(join(workflows, file), "utf8").includes(PASSWORD), `Le mot de passe du registre est écrit dans ${file}.`);
   });
 });

@@ -20,7 +20,7 @@ const get = (url: string) => fetch(url, { redirect: "manual", signal: AbortSigna
 
 async function create(url: string) {
   const res = await fetch(`${url}/liens`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: "https://exemple.fr/cible" }) });
-  assert.equal(res.status, 201);
+  assert.equal(res.status, 201, "POST /liens doit répondre 201 : le service joint-il le stockage à l'adresse STORE_URL ?");
   return ((await res.json()) as { code: string }).code;
 }
 
@@ -37,7 +37,7 @@ describe("TP 1.3 · État", () => {
     const code = await create(a.url);
     const res = await get(`${b.url}/${code}`);
     assert.equal(res.status, 302, "L'instance B ne connaît pas le lien créé sur l'instance A.");
-    assert.equal(res.headers.get("location"), "https://exemple.fr/cible");
+    assert.equal(res.headers.get("location"), "https://exemple.fr/cible", "L'instance B ne redirige pas vers l'adresse d'origine.");
     assert.equal((await get(`${b.url}/codeinconnu`)).status, 404, "Un code inconnu doit toujours répondre 404.");
     assert.equal((await get(`${b.url}/liens/codeinconnu/stats`)).status, 404, "Les statistiques d'un code inconnu doivent répondre 404.");
   });

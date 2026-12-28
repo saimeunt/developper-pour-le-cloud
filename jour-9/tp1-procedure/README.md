@@ -11,7 +11,7 @@ Réécrire `procedure.md`. Les tests exécutent **tous** ses blocs « ```sh », 
 1. la version en service est mauvaise : revenir à celle qui la précède ;
 2. le service va bien, c'était une fausse alerte : ne rien changer, ne réveiller personne ;
 3. la base ne répond pas : ne pas toucher au service, prévenir le responsable, en lui disant ce qui est en cause ;
-4. la version précédente ne va pas mieux : prévenir aussi, sans tout essayer.
+4. la version précédente ne va pas mieux : prévenir aussi, en disant quelle version a été essayée, sans les essayer toutes.
 
 Les numéros de version changent d'un incident à l'autre. Écrivez aussi pour l'humain : quand utiliser cette page, ce que fait chaque commande, ce que l'on doit voir.
 
@@ -37,7 +37,15 @@ Pour essayer vos commandes, depuis le dossier des exercices :
 docker run --rm -it -v "${PWD}/jour-9/tp1-procedure:/astreinte" node:24-slim sh /astreinte/poste.sh
 ```
 
-Ajoutez `-e PANNE=base` ou `-e PANNE=aucune` avant `node:24-slim` pour changer d'incident. `exit` pour sortir.
+Ajoutez `-e PANNE=…` avant `node:24-slim` pour changer d'incident, et `exit` pour sortir :
+
+| `PANNE` | Incident |
+|---|---|
+| `version` | la version en service est mauvaise (par défaut) |
+| `ancienne` | la même panne, mais la version en service n'est pas la plus récente |
+| `double` | la version précédente ne va pas mieux |
+| `base` | la base ne répond pas |
+| `aucune` | tout va bien |
 
 ## Indices
 

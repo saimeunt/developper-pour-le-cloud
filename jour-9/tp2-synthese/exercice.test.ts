@@ -11,9 +11,11 @@ const project = `exercice-9-2-${process.pid}`;
 const token = `jeton-${randomBytes(12).toString("hex")}`;
 let copy: Awaited<ReturnType<typeof temporaryCopy>>;
 let api = "";
+/** Prioritaires sur le fichier .env, comme sur les variables de votre propre terminal. */
+let env: Record<string, string> = {};
 
 const compose = (args: string[], name = project) => ["compose", "-p", name, ...args];
-const up = () => tryDocker(compose(["up", "-d", "--build", "--wait", "--wait-timeout", "90"]), { cwd: copy.dir });
+const up = () => tryDocker(compose(["up", "-d", "--build", "--wait", "--wait-timeout", "90"]), { cwd: copy.dir, env });
 const idOf = async (service: string) => (await tryDocker(compose(["ps", "-a", "-q", service]), { cwd: copy.dir })).stdout.split("\n")[0]!;
 async function requireId(service: string): Promise<string> {
   const id = await idOf(service);
@@ -48,6 +50,7 @@ const clicks = async (code: string) => ((await (await request(`/liens/${code}/st
 /** Arrêt brutal, comme une panne : le processus principal est tué depuis la machine, et non par « docker stop ». */
 async function crash(service: string): Promise<void> {
   const pid = await docker(["inspect", await requireId(service), "--format", "{{.State.Pid}}"]);
+  assert.notEqual(pid, "0", `Le service « ${service} » ne tourne pas : impossible de simuler sa panne.`);
   await docker(["run", "--rm", "--pid", "host", "--entrypoint", "sh", "valkey/valkey:9-alpine", "-c", `kill -9 ${pid}`]);
 }
 
@@ -58,6 +61,7 @@ describe("TP 9.2 · Mettre en production", () => {
     api = `http://127.0.0.1:${port}`;
     // Compose lit ce fichier tout seul. Il ne doit arriver nulle part ailleurs.
     await writeFile(join(copy.dir, ".env"), `JETON_ADMIN=${token}\nPORT_API=${port}\n`);
+    env = { JETON_ADMIN: token, PORT_API: String(port) };
     const { code, output } = await up();
     if (code !== 0) throw new Error(`« docker compose up --wait » a échoué :\n${output.trim().split("\n").slice(-20).join("\n")}`);
   });
@@ -68,13 +72,27 @@ describe("TP 9.2 · Mettre en production", () => {
 
   it("créer un lien, le suivre, et voir ses clics comptés", async () => {
     const code = await link("https://example.com/cours");
-    for (let i = 0; i < 3; i++) assert.equal((await request(`/${code}`))?.headers.get("location"), "https://example.com/cours");
+    for (let i = 0; i < 3; i++) assert.equal((await request(`/${code}`))?.headers.get("location"), "https://example.com/cours", "Le lien créé ne redirige pas vers son adresse.");
     assert.ok(await eventually(async () => (await clicks(code)) === 3, 10_000), `Trois visites, mais ${await clicks(code)} clic(s) compté(s). Qui vide la file remplie par l'API ?`);
   });
 
   it("« up --wait » attend que l'API soit vraiment prête", async () => {
-    const health = await docker(["inspect", await requireId("api"), "--format", "{{if .State.Health}}{{.State.Health.Status}}{{end}}"]);
+    const id = await requireId("api");
+    const health = await docker(["inspect", id, "--format", "{{if .State.Health}}{{.State.Health.Status}}{{end}}"]);
     assert.equal(health, "healthy", "Docker ne sait pas si l'API est prête : il ne lui a jamais demandé.");
+    // Sans stockage, l'API n'est plus prête : son contrôle de santé doit s'en apercevoir.
+    await docker(["stop", "-t", "5", await requireId("stockage")]);
+    const stopped = Date.now();
+    try {
+      const failed = await eventually(async () => {
+        const log = JSON.parse(await docker(["inspect", id, "--format", "{{json .State.Health.Log}}"])) as { Start: string; ExitCode: number }[];
+        return log.some(({ Start, ExitCode }) => Date.parse(Start) > stopped && ExitCode !== 0);
+      }, 75_000);
+      assert.ok(failed, "Le stockage est arrêté, et Docker croit toujours l'API prête. Quelle route le contrôle de santé doit-il interroger ?");
+    } finally {
+      await docker(["start", await requireId("stockage")]);
+      await eventually(async () => (await request("/pret"))?.status === 200, 15_000);
+    }
   });
 
   it("le jeton vient de l'extérieur, et il est obligatoire", async () => {
@@ -118,9 +136,15 @@ describe("TP 9.2 · Mettre en production", () => {
 
   it("chaque service redémarre seul après une panne", async () => {
     for (const service of ["api", "compteur"]) {
-      await crash(service);
       const id = await requireId(service);
-      const back = await eventually(async () => (await docker(["inspect", id, "--format", "{{.State.Running}}"])) === "true", 10_000);
+      const state = () => docker(["inspect", id, "--format", "{{.State.Running}} {{.State.StartedAt}}"]);
+      const before = await state();
+      await crash(service);
+      // Juste après la panne, Docker peut encore croire que le service tourne : seule une nouvelle date de démarrage compte.
+      const back = await eventually(async () => {
+        const now = await state();
+        return now.startsWith("true") && now !== before;
+      }, 10_000);
       assert.ok(back, `Le service « ${service} » est tombé, et il est resté par terre.`);
     }
     assert.ok(await eventually(async () => (await request("/pret"))?.status === 200, 15_000), "L'API n'est pas redevenue prête.");
@@ -135,7 +159,7 @@ describe("TP 9.2 · Mettre en production", () => {
     assert.ok(await survives(), "Le stockage a été coupé net, et un lien créé 2 secondes plus tôt a disparu.");
     await docker(compose(["down", "-t", "5"]), { cwd: copy.dir });
     const { code: exit, output } = await up();
-    assert.equal(exit, 0, output);
+    assert.equal(exit, 0, `Après « docker compose down », « up » a échoué :\n${output}`);
     assert.ok(await survives(), "Après « docker compose down » puis « up », les liens ont disparu.");
   });
 

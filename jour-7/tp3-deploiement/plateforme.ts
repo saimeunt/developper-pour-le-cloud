@@ -28,8 +28,8 @@ export class Platform {
   #candidate: Instance | undefined;
   #percent = 0;
   #count = 0;
-  /** La part du trafic donnée aux candidates, au fil du temps. */
-  readonly history: { version: string; percent: number }[] = [];
+  /** La part du trafic donnée aux candidates, au fil du temps, et le nombre de requêtes qu'elles avaient alors terminées. */
+  readonly history: { version: string; percent: number; requests: number }[] = [];
   /** L'adresse publique. */
   url = "";
 
@@ -67,12 +67,12 @@ export class Platform {
   route(candidate: Instance, percent: number): void {
     this.#candidate = candidate;
     this.#percent = percent;
-    this.history.push({ version: candidate.version, percent });
+    this.history.push({ version: candidate.version, percent, requests: this.measure(candidate).requests });
   }
 
   /** La candidate devient la version stable, et reçoit toutes les nouvelles requêtes. */
   promote(candidate: Instance): void {
-    this.history.push({ version: candidate.version, percent: 100 });
+    this.history.push({ version: candidate.version, percent: 100, requests: this.measure(candidate).requests });
     this.#stable = candidate;
     this.#candidate = undefined;
     this.#percent = 0;

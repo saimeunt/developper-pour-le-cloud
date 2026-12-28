@@ -16,9 +16,10 @@ Réécrire `deploy` dans `deployer.ts` (`plateforme.ts` et `service.ts` sont fou
 
 ## La plateforme
 
-| Méthode | Effet |
+| Membre | Effet |
 |---|---|
-| `start(version)` | lance une instance, sans trafic |
+| `stable` | l'instance qui sert le trafic aujourd'hui |
+| `start(version)` | lance une instance, sans trafic ; son `url` l'interroge directement, sans passer par le répartiteur |
 | `route(candidate, percent)` | donne une part des nouvelles requêtes à la candidate |
 | `measure(instance)` | `requests` terminées, `errors`, et `pending`, en cours |
 | `promote(candidate)` | la candidate devient la version stable et reçoit tout |
@@ -43,4 +44,4 @@ Les tests lancent de vrais services, avec 20 utilisateurs simultanés. Docker n'
 
 - Une version dix fois plus lente, mais sans erreur, serait gardée. Que faudrait-il mesurer ?
 - L'ancienne version avait peut-être déjà 4 % d'erreurs. Comparez les deux au lieu d'utiliser un seuil fixe.
-- Passez par plusieurs paliers : 10 %, 50 %, 100 %.
+- Passez par plusieurs paliers : 10 %, 50 %, 100 %. Faites-le dans une copie : les tests de ce TP n'acceptent pas plus de 10 % avant la décision.

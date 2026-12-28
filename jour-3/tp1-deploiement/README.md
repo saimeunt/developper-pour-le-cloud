@@ -13,7 +13,7 @@ Pour `api` puis pour `redirecteur`, écrire un **Deployment** et un **Service**,
 | Port du Service | 80 | 80 |
 | Pods | 2 | 2 |
 | `REDIS_URL` | le stockage | le stockage |
-| `BASE_URL` | `http://localhost:3001` | – |
+| `BASE_URL` | `http://localhost:8080` | – |
 
 Les pods portent l'étiquette `app`, qui vaut `api` ou `redirecteur`.
 
@@ -34,7 +34,7 @@ kubectl port-forward service/api 3000:80
 Dans deux autres terminaux :
 
 ```sh
-kubectl port-forward service/redirecteur 3001:80
+kubectl port-forward service/redirecteur 8080:80
 ```
 
 ```sh
@@ -47,7 +47,7 @@ Ouvrez le lien reçu dans un navigateur.
 
 - Deux objets dans un même fichier sont séparés par une ligne `---`.
 - Une étiquette apparaît à trois endroits : le `selector` du Deployment, ses pods (`template`) et le `selector` du Service.
-- Dans un manifeste, la valeur d'une variable d'environnement est toujours du texte.
+- Dans un manifeste, la valeur d'une variable d'environnement est toujours du texte : si vous fixez `PORT`, écrivez `"3000"`, avec les guillemets.
 - Un pod ne démarre pas ? `kubectl get pods`, puis `kubectl describe pod <nom>` (les événements, à la fin), puis `kubectl logs <nom>`.
 - Un Service ne répond pas ? `kubectl get endpointslices` montre les pods qu'il a trouvés.
 

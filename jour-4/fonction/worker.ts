@@ -12,7 +12,6 @@ export interface Env {
 }
 
 export interface Context {
-  /** Garde le Worker en vie jusqu'à la fin de `promise`, sans retarder la réponse. */
   waitUntil(promise: Promise<unknown>): void;
 }
 

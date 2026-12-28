@@ -2,19 +2,25 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { eventually, Namespace } from "../../outils/kubernetes.ts";
+import { sleep } from "../../outils/service.ts";
 
 const manifests = join(import.meta.dirname, "../manifestes");
 const ns = new Namespace("tp33");
 
+/** Au-delà, la mise à jour a échoué de toute façon (voir `rollout`). */
+const MAX_LOAD_MS = 150_000;
+
 /**
- * Envoie des requêtes sans interruption pendant `seconds`, une connexion par requête ; compte les échecs.
+ * Envoie des requêtes sans interruption jusqu'à `stopLoad(name)`, une connexion par requête ; compte les échecs.
  * Quelques centaines par seconde au plus : au-delà, on remplit la table des connexions de Linux, qui jette alors des
  * paquets, et l'on ne teste plus la mise à jour.
  */
-const load = (url: string, expected: number, seconds: number) =>
+const load = (name: string, url: string, expected: number) =>
   ns.inside<{ total: number; failures: number; example: string }>(`
     const http = require("node:http");
-    const end = Date.now() + ${seconds * 1000};
+    const { existsSync } = require("node:fs");
+    const end = Date.now() + ${MAX_LOAD_MS};
+    const going = () => Date.now() < end && !existsSync("/tmp/fin-${name}");
     let total = 0, failures = 0, example = "";
     const once = () => new Promise((done) => {
       const fail = (reason) => { failures++; example ||= reason; done(); };
@@ -22,8 +28,9 @@ const load = (url: string, expected: number, seconds: number) =>
       req.once("timeout", () => req.destroy(new Error("délai dépassé")));
       req.once("error", (error) => fail(error.message));
     });
-    await Promise.all(Array.from({ length: 5 }, async () => { while (Date.now() < end) { total++; await once(); await new Promise((r) => setTimeout(r, 20)); } }));
+    await Promise.all(Array.from({ length: 5 }, async () => { while (going()) { total++; await once(); await new Promise((r) => setTimeout(r, 20)); } }));
     print({ total, failures, example });`);
+const stopLoad = (name: string) => ns.inside(`require("node:fs").writeFileSync("/tmp/fin-${name}", ""); print(true);`);
 
 describe("TP 3.3 · Livrer sans coupure", () => {
   before(async () => {
@@ -67,15 +74,24 @@ describe("TP 3.3 · Livrer sans coupure", () => {
     const { code } = await ns.createLink();
     const update = async (app: string, url: string, expected: number) => {
       await ns.rollout(app);
-      const running = load(url, expected, 45);
+      const running = load(app, url, expected);
       // Une erreur sera relue plus bas : ne pas la laisser interrompre le test avant.
       running.catch(() => {});
-      await ns.run("rollout", "restart", `deployment/${app}`);
-      await ns.rollout(app, 120);
+      try {
+        await sleep(2000);
+        await ns.run("rollout", "restart", `deployment/${app}`);
+        await ns.rollout(app, 120);
+        // Les nouveaux pods sont là, mais les derniers anciens finissent de s'arrêter.
+        await sleep(10_000);
+      } finally {
+        await stopLoad(app);
+      }
       const { total, failures, example } = await running;
-      assert.ok(total > 1000, `Seulement ${total} requêtes envoyées : le service répond-il ?`);
+      assert.ok(total > 500, `Seulement ${total} requêtes envoyées : le service répond-il ?`);
       assert.equal(failures, 0, `${failures} requêtes sur ${total} ont échoué pendant la mise à jour de « ${app} » (${example}).`);
     };
-    await Promise.all([update("redirecteur", `http://redirecteur/${code}`, 302), update("api", "http://api/sante", 200)]);
+    // L'une après l'autre : deux mises à jour en même temps se disputeraient le processeur du poste.
+    await update("redirecteur", `http://redirecteur/${code}`, 302);
+    await update("api", "http://api/sante", 200);
   });
 });

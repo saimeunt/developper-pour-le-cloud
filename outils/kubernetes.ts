@@ -12,10 +12,16 @@ export interface Result {
   output: string;
 }
 
-/** Lance `kubectl …` dans le cluster du cours, sans lever d'erreur si la commande échoue. */
+/** Au-delà, la commande est abandonnée : les attentes des tests durent deux minutes au plus. */
+const MAX_MS = 5 * 60_000;
+const FROZEN = "Le cluster ne répond plus : Docker tourne-t-il ? Relancez « node jour-3/preparer.ts ».";
+
+/** Lance `kubectl …` dans le cluster du cours, sans lever d'erreur si la commande échoue. Échoue si le cluster ne répond plus. */
 export function tryKubectl(args: string[], input = ""): Promise<Result> {
+  // `rollout`, `wait` et `exec` attendent volontiers, et ont leur propre délai.
+  const waits = args.some((arg) => ["rollout", "wait", "exec"].includes(arg));
   return new Promise((resolve, reject) => {
-    const child = spawn("kubectl", ["--context", CONTEXT, ...args]);
+    const child = spawn("kubectl", ["--context", CONTEXT, ...(waits ? [] : ["--request-timeout=30s"]), ...args]);
     let stdout = "";
     let output = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -23,8 +29,22 @@ export function tryKubectl(args: string[], input = ""): Promise<Result> {
       output += chunk;
     });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
-    child.once("error", () => reject(new Error("La commande « kubectl » est introuvable. Voir l'installation dans jour-3/README.md.")));
-    child.once("close", (code) => resolve({ code, stdout: stdout.trim(), output: output.trim() }));
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      child.stdout.destroy();
+      child.stderr.destroy();
+      reject(new Error(`${FROZEN}\nCommande abandonnée après ${MAX_MS / 60_000} minutes : kubectl ${args.join(" ")}`));
+    }, MAX_MS);
+    child.once("error", () => {
+      clearTimeout(timer);
+      reject(new Error("La commande « kubectl » est introuvable. Voir l'installation dans jour-3/README.md."));
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout: stdout.trim(), output: output.trim() });
+    });
+    // Si kubectl s'arrête avant d'avoir lu son entrée, son code de sortie suffit.
+    child.stdin.on("error", () => {});
     child.stdin.end(input);
   });
 }
@@ -51,11 +71,14 @@ export async function eventually<T>(check: () => Promise<T>, timeoutMs: number):
 export interface Pod {
   metadata: { name: string; deletionTimestamp?: string };
   spec: { containers: Container[] };
-  status: { containerStatuses?: { ready: boolean; restartCount: number }[] };
+  status: { podIP?: string;  containerStatuses?: { ready: boolean; restartCount: number }[] };
 }
 export interface Container {
   name: string;
   image: string;
+  ports?: { name?: string; containerPort: number }[];
+  livenessProbe?: { httpGet?: { path?: string; port: number | string; scheme?: string } };
+  readinessProbe?: object;
   resources?: { requests?: Record<string, string>; limits?: Record<string, string> };
 }
 
@@ -64,21 +87,24 @@ const CLIENT = "client-des-tests";
 /** Un espace de noms jetable, où les tests appliquent vos manifestes. */
 export class Namespace {
   readonly name: string;
+  /** Le contenu du Secret « acces-stockage » : vos manifestes ne doivent pas le remplacer. */
+  readonly secret: Record<string, string>;
   /** Les déploiements qui n'ont pas démarré : inutile de faire attendre les tests suivants. */
   readonly #failed = new Set<string>();
   constructor(prefix: string) {
     this.name = `${prefix}-${randomBytes(3).toString("hex")}`;
+    const password = randomBytes(12).toString("hex");
+    this.secret = { "mot-de-passe": password, url: `redis://:${password}@stockage:6379` };
   }
 
   /** Crée l'espace de noms, le Secret « acces-stockage » (mot de passe tiré au hasard) et le pod client. */
   async create(labels: Record<string, string> = {}): Promise<void> {
     const { code, output } = await tryKubectl(["get", "nodes"]);
     if (code !== 0) throw new Error(`Le cluster du cours ne répond pas. Lancez « node jour-3/preparer.ts ».\n${output}`);
-    const password = randomBytes(12).toString("hex");
     const restricted = { allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 1000, capabilities: { drop: ["ALL"] }, seccompProfile: { type: "RuntimeDefault" } };
     const objects = [
       { apiVersion: "v1", kind: "Namespace", metadata: { name: this.name, labels } },
-      { apiVersion: "v1", kind: "Secret", metadata: { name: "acces-stockage", namespace: this.name }, stringData: { "mot-de-passe": password, url: `redis://:${password}@stockage:6379` } },
+      { apiVersion: "v1", kind: "Secret", metadata: { name: "acces-stockage", namespace: this.name }, stringData: this.secret },
       {
         apiVersion: "v1",
         kind: "Pod",

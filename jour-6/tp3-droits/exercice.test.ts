@@ -8,6 +8,7 @@ const passwords = [1, 2].map(() => `mdp-${randomBytes(8).toString("hex")}`);
 const apply = (version: 1 | 2) => bench.tofu("tp", "apply", "-auto-approve", "-var", `mot_de_passe=${passwords[version - 1]}`, "-var", `version_mot_de_passe=${version}`);
 const secret = async () => (JSON.parse((await bench.aws("secretsmanager", "secretsmanager.GetSecretValue", { SecretId: "base-prod" })).body) as { SecretString?: string }).SecretString;
 
+const OTHER = "autre-service";
 const API = "apercus/a.png";
 const BACKUP = "sauvegardes/base.dump";
 type Attempt = [method: string, path: string, what: string];
@@ -26,7 +27,10 @@ describe("TP 6.3 · Droits et secrets", () => {
     await bench.copy(import.meta.dirname, "tp");
     await bench.tofu("tp", "init");
     await apply(1);
-    for (const key of [API, BACKUP]) assert.equal((await bench.s3("PUT", `liens-prod/${key}`, "contenu")).status, 200);
+    for (const key of [API, BACKUP]) assert.equal((await bench.s3("PUT", `liens-prod/${key}`, "contenu")).status, 200, `Mise en place du test : impossible d'écrire « ${key} » dans « liens-prod ».`);
+    // Un autre bucket de l'entreprise, rangé de la même façon : aucun de ces services n'a à y toucher.
+    assert.equal((await bench.createBucket(OTHER)).status, 200, `Mise en place du test : le bucket « ${OTHER} » n'a pas pu être créé.`);
+    for (const key of [API, BACKUP]) assert.equal((await bench.s3("PUT", `${OTHER}/${key}`, "contenu")).status, 200, `Mise en place du test : impossible d'écrire « ${key} » dans « ${OTHER} ».`);
     for (const name of ["api", "sauvegarde", "restauration"]) users[name] = await bench.accessKey(name);
   });
   after(() => bench.stop());
@@ -35,9 +39,10 @@ describe("TP 6.3 · Droits et secrets", () => {
   async function check(user: string, allowed: Attempt[], refused: Attempt[]): Promise<void> {
     await bench.enforcePermissions(true);
     try {
-      const attempt = async ([method, path]: Attempt) => (await bench.s3(method, `liens-prod${path && `/${path}`}`, method === "PUT" ? "contenu" : undefined, users[user])).status;
+      const attempt = async ([method, path]: Attempt, bucket = "liens-prod") => (await bench.s3(method, `${bucket}${path && `/${path}`}`, method === "PUT" ? "contenu" : undefined, users[user])).status;
       for (const action of allowed) assert.ok((await attempt(action)) < 300, `« ${user} » doit pouvoir ${action[2]}.`);
       for (const action of refused) assert.equal(await attempt(action), 403, `« ${user} » n'a pas besoin de pouvoir ${action[2]}.`);
+      for (const action of [...allowed, ...refused]) assert.equal(await attempt(action, OTHER), 403, `« ${user} » peut ${action[2]} dans un autre bucket que « liens-prod » : sur quelles ressources portent ses droits ?`);
     } finally {
       await bench.enforcePermissions(false);
     }

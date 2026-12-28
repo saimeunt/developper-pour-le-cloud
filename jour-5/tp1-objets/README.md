@@ -44,12 +44,14 @@ CLE_ACCES=cours
 CLE_SECRETE=secret-de-test
 ```
 
-Puis, dans deux autres terminaux :
+Puis, dans un autre terminal, créez le bucket et lancez l'API :
 
 ```sh
 node --env-file=.env client.ts --preparer
 node --env-file=.env serveur.ts
 ```
+
+Dans un dernier terminal, envoyez une image :
 
 ```sh
 node --env-file=.env client.ts mon-image.png
@@ -67,4 +69,5 @@ Si le port 3000 est déjà pris sur votre poste, changez `PORT` dans `.env`.
 
 - L'API ne sait pas si l'envoi a vraiment eu lieu. Comment le stockage pourrait-il la prévenir ? Pensez au jour 4.
 - Depuis un navigateur, l'envoi vers un autre domaine demande une configuration du bucket. Laquelle ?
-- Ce code fonctionne tel quel avec Amazon S3 ou Cloudflare R2 : que faut-il changer ?
+- Que faudrait-il changer pour Amazon S3 ou Cloudflare R2 ? Regardez les variables, et la région dans `s3.ts`.
+- Azure Blob Storage ne parle pas le protocole S3 : le [TP 5.4](../tp4-azure/README.md), facultatif, refait ce service sur son émulateur.

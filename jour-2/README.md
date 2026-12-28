@@ -10,7 +10,7 @@ Le TP 2.3 réutilise vos images des TP 2.1 et 2.2.
 
 ## Avant la journée
 
-Node.js 24 ou plus récent et Docker doivent fonctionner sur votre machine. Téléchargez les images à l'avance, sur un bon réseau (environ 2,5 Go une fois décompressées) :
+Node.js 24 ou plus récent et Docker doivent fonctionner sur votre machine. `docker buildx version` et `docker compose version` doivent répondre : les TP utilisent BuildKit et Compose v2. Téléchargez les images à l'avance, sur un bon réseau (environ 2,5 Go une fois décompressées) :
 
 ```sh
 docker pull node:24

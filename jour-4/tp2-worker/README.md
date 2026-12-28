@@ -1,6 +1,6 @@
 # TP 4.2 · Le même code sur Cloudflare Workers (50 minutes)
 
-Même service, autre plateforme. Un Worker ne tourne pas dans un conteneur : c'est un isolat V8, comme un onglet de navigateur, qui reçoit des objets `Request` et renvoie des objets `Response`. **`coeur.ts` ne change pas**, et les tests du TP 4.1 s'appliquent tels quels.
+Même service, autre plateforme. Un Worker ne tourne pas dans un conteneur : c'est un isolat V8, l'un des nombreux contextes JavaScript séparés que partage un même processus. Il reçoit des objets `Request` et renvoie des objets `Response`. **`coeur.ts` ne change pas**, et les tests du TP 4.1 s'appliquent tels quels.
 
 ## À faire
 
@@ -31,7 +31,7 @@ curl -i -X POST http://localhost:8787/nettoyer -d '{"url":"https://example.com/?
 ## Indices
 
 - `Request` et `Response` sont ceux du navigateur : `request.text()`, `new URL(request.url)`, `Response.json(…)`.
-- `env` n'existe que pendant une requête. Comment garder malgré tout le catalogue d'une requête à l'autre ?
+- Ici, la configuration arrive avec chaque requête, dans `env`. Comment garder malgré tout le catalogue d'une requête à l'autre ?
 - Quand la réponse est partie, la plateforme peut arrêter tout ce qui est encore en cours. L'argument `context` permet de l'en empêcher.
 
 ## Pour aller plus loin

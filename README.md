@@ -34,7 +34,7 @@ Sans Node.js, ou **sous Windows sans WSL**, avec Docker (dans PowerShell, macOS 
 docker run --rm -v "${PWD}:/cours" -w /cours node:24-slim node verifier.ts 1.1
 ```
 
-À partir du jour 2, les tests pilotent eux-mêmes Docker : Node.js 24 doit être installé sur votre machine. Le jour 3 demande aussi `kubectl` et `kind` (installation dans son `README.md`).
+À partir du jour 2, les tests pilotent eux-mêmes Docker : Node.js 24 doit être installé sur votre machine. **Sous Windows, travaillez alors dans WSL** (dépôt cloné et Node.js installé dans WSL) : les tests n'ont pas été essayés sous Windows seul, et les commandes `curl` des énoncés ne passent pas telles quelles dans PowerShell. Le jour 3 demande aussi `kubectl` et `kind` (installation dans son `README.md`).
 
 ## Méthode
 

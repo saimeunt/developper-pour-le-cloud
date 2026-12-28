@@ -34,19 +34,21 @@ describe("TP 6.1 · Décrire une infrastructure", () => {
     }
   });
 
-  it("le bucket garde les anciennes versions, et ne peut pas devenir public", async () => {
-    assert.match((await bench.s3("GET", "liens-dev?versioning")).body, /<Status>Enabled</, "Les anciennes versions des objets ne sont pas gardées.");
-    const { body } = await bench.s3("GET", "liens-dev?publicAccessBlock");
-    for (const rule of ["BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets"]) {
-      assert.match(body, new RegExp(`<${rule}>true<`, "i"), `L'accès public n'est pas entièrement bloqué : ${rule}.`);
+  it("les deux buckets gardent les anciennes versions, et ne peuvent pas devenir publics", async () => {
+    for (const bucket of ["liens-dev", "liens-prod"]) {
+      assert.match((await bench.s3("GET", `${bucket}?versioning`)).body, /<Status>Enabled</, `« ${bucket} » ne garde pas les anciennes versions des objets.`);
+      const { body } = await bench.s3("GET", `${bucket}?publicAccessBlock`);
+      for (const rule of ["BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets"]) {
+        assert.match(body, new RegExp(`<${rule}>true<`, "i"), `L'accès public à « ${bucket} » n'est pas entièrement bloqué : ${rule}.`);
+      }
     }
   });
 
   it("la table range les clics par lien, puis par instant, et se paie à l'usage", async () => {
     const { KeySchema, AttributeDefinitions, BillingModeSummary } = await table("clics-dev");
-    assert.deepEqual(KeySchema, [{ AttributeName: "lien", KeyType: "HASH" }, { AttributeName: "instant", KeyType: "RANGE" }]);
+    assert.deepEqual(KeySchema, [{ AttributeName: "lien", KeyType: "HASH" }, { AttributeName: "instant", KeyType: "RANGE" }], "La clé de partition est « lien », la clé de tri « instant ».");
     assert.ok(AttributeDefinitions.every((attribute) => attribute.AttributeType === "S"), "Les deux clés sont des textes.");
-    assert.equal(BillingModeSummary?.BillingMode, "PAY_PER_REQUEST");
+    assert.equal(BillingModeSummary?.BillingMode, "PAY_PER_REQUEST", "La table doit se payer à l'usage.");
   });
 
   it("appliquer deux fois ne change rien", async () => {
@@ -74,6 +76,7 @@ describe("TP 6.1 · Décrire une infrastructure", () => {
     assert.equal((await bench.s3("GET", "liens-dev")).status, 404, "Le bucket de dev existe encore.");
     assert.equal((await table("clics-prod")).DeletionProtectionEnabled, true, "La table de prod doit être protégée contre la suppression.");
     await bench.aws("dynamodb", "DynamoDB_20120810.DeleteTable", { TableName: "clics-prod" });
-    await table("clics-prod");
+    const { status } = await bench.aws("dynamodb", "DynamoDB_20120810.DescribeTable", { TableName: "clics-prod" });
+    assert.equal(status, 200, "La table de prod a pu être supprimée.");
   });
 });

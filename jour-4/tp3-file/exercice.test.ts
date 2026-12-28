@@ -102,6 +102,8 @@ describe("TP 4.3 · Compter les clics avec une file", () => {
       const before = count("panne");
       const deadline = Date.now() + 8000;
       while (count("panne") < before + 5 && Date.now() < deadline) await sleep(5);
+      // Entre deux clics comptés, le consommateur cherche un pays : c'est là que l'arrêt fait le plus de dégâts.
+      await sleep(15);
       await consumer.kill();
     }
     start();
@@ -110,9 +112,13 @@ describe("TP 4.3 · Compter les clics avec une file", () => {
 
   it("trois consommateurs en parallèle comptent juste", async () => {
     const events = Array.from({ length: 90 }, () => click("parallele"));
-    await sendAll([...events, ...events.slice(0, 30)]);
+    // Dix clics, puis les dix mêmes : deux consommateurs reçoivent la même série au même moment.
+    for (let i = 0; i < events.length; i += 10) {
+      const series = events.slice(i, i + 10);
+      for (const body of [...series, ...series]) await queue("clics").send(body);
+    }
     for (let i = 0; i < 3; i++) start();
-    await expectCount("parallele", 90, 20, "");
+    await expectCount("parallele", 90, 20, "Deux consommateurs ont traité le même clic au même moment : que se passe-t-il entre « déjà compté ? » et l'écriture ?");
   });
 
   it("un message illisible finit dans la file « clics-rejetes », sans bloquer les autres", async () => {
@@ -128,8 +134,8 @@ describe("TP 4.3 · Compter les clics avec une file", () => {
           rejected.push(message.body);
           await queue("clics-rejetes").acknowledge(message);
         }
-      } catch {
-        assert.fail("La file « clics-rejetes » n'existe pas : elle se déclare dans elasticmq.conf.");
+      } catch (error) {
+        assert.fail(`La file « clics-rejetes » ne répond pas : est-elle déclarée dans elasticmq.conf ? L'erreur : ${(error as Error).message}`);
       }
     }
     assert.ok(rejected.includes(broken), "Le message illisible n'est pas arrivé dans « clics-rejetes ». Après combien de livraisons « clics » doit-elle y renoncer ?");

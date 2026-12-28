@@ -8,14 +8,17 @@ Le pipeline de départ publie tout ce qu'on lui donne, sous le même nom : `late
 
 1. Une demande de fusion teste le code, construit l'image et vérifie qu'elle démarre. Elle ne publie **rien**.
 2. Sur `main`, l'image est ensuite publiée sous le nom `liens:<identifiant du commit>`.
-3. `GET /version`, dans cette image, répond l'identifiant du commit.
+3. `GET /version`, dans cette image, renvoie l'identifiant du commit.
 4. Si un test échoue, ou si l'image ne démarre pas, rien n'est publié.
 
 **`workflows/livrer.yml`**, lancé à la main avec un `commit` et une `version` :
 
 5. l'image de ce commit reçoit un nom de plus, `liens:1.4.0` par exemple. C'est **la même image**, à l'octet près ;
 6. une version déjà livrée ne change plus : la livrer de nouveau échoue ;
-7. livrer un commit sans image échoue.
+7. livrer un commit sans image échoue ;
+8. rien de ce qui est saisi n'est exécuté : une `version` qui contient une commande est refusée comme n'importe quel mauvais numéro.
+
+Aucun mot de passe n'est écrit dans les fichiers.
 
 ## Ce qui est fourni
 
@@ -45,6 +48,7 @@ La première commande affiche l'identifiant du commit. L'atelier crée un nouvea
 - Utilisez les commandes `docker` de tous les jours : `build`, `push`, `pull`, `tag`.
 - Lisez le `Dockerfile` du projet : comment reçoit-il la version ?
 - `${{ github.sha }}` ou `$GITHUB_SHA` : l'identifiant du commit. `${{ github.event_name }}` : l'événement.
+- `${{ inputs.commit }}` et `${{ inputs.version }}` : les valeurs saisies à la main. Passez-les par `env`, comme dans le cours : une donnée n'est pas une commande.
 - `needs` ordonne les jobs, `if` rend une étape conditionnelle.
 - Deux jobs ne partagent pas leurs fichiers.
 

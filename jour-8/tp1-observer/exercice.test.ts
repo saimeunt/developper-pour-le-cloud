@@ -61,7 +61,8 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
     clicks = createServer((req, res) => {
       received.push(req.headers.traceparent as string | undefined);
       const broken = req.url?.endsWith("/casse");
-      res.writeHead(broken ? 500 : 200, { "content-type": "application/json" }).end(JSON.stringify(broken ? { erreur: "Index corrompu" } : { clics: 35 }));
+      // 20 ms, comme le vrai : assez pour distinguer des secondes et des millisecondes.
+      setTimeout(() => res.writeHead(broken ? 500 : 200, { "content-type": "application/json" }).end(JSON.stringify(broken ? { erreur: "Index corrompu" } : { clics: 35 })), 20);
     });
     await new Promise<void>((resolve) => clicks.listen(0, "127.0.0.1", resolve));
     const port = await freePort();
@@ -79,7 +80,7 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
       const { entries, text } = await logsOf(() => get(path));
       assert.equal(entries.length, 1, `GET ${path} doit écrire une seule ligne. Reçu :\n${text}`);
       const { duree_ms, trace, ...entry } = entries[0]!;
-      assert.deepEqual({ niveau: entry.niveau, route: entry.route, statut: entry.statut }, { niveau: "info", route, statut: status });
+      assert.deepEqual({ niveau: entry.niveau, route: entry.route, statut: entry.statut }, { niveau: "info", route, statut: status }, "La ligne doit porter le niveau « info », le modèle de la route et le statut envoyé.");
       assert.equal(typeof duree_ms, "number", "« duree_ms » doit être un nombre.");
       assert.match(trace ?? "", /^[0-9a-f]{32}$/, "« trace » doit être l'identifiant de la trace : 32 chiffres hexadécimaux.");
     }
@@ -87,7 +88,7 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
 
   it("aucun secret n'arrive dans les journaux ni dans les mesures", async () => {
     const { text } = await logsOf(async () => {
-      assert.equal((await get(`/admin/liens?jeton=${TOKEN}`, { authorization: `Bearer ${TOKEN}` })).status, 200);
+      assert.equal((await get(`/admin/liens?jeton=${TOKEN}`, { authorization: `Bearer ${TOKEN}` })).status, 200, "GET /admin/liens doit toujours répondre 200 avec le bon jeton.");
     });
     assert.ok(!text.includes(TOKEN), `Le jeton de l'administrateur est écrit dans les journaux :\n${text}`);
     assert.ok(!(await get("/metrics")).body.includes(TOKEN), "Le jeton de l'administrateur apparaît dans les mesures.");
@@ -97,12 +98,27 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
     const trace = "4bf92f3577b34da6a3ce929d0e0e4736";
     let answer = { status: 0, type: "", body: "" };
     const { entries, text } = await logsOf(async () => (answer = await get("/liens/casse/statistiques", { traceparent: `00-${trace}-00f067aa0ba902b7-01` })));
-    assert.equal(answer.status, 502);
+    assert.equal(answer.status, 502, "Quand le service des clics répond mal, le client doit recevoir un statut 502.");
     assert.ok(!answer.body.includes("Index corrompu"), "Le client reçoit un détail interne.");
     const error = entries.find((entry) => entry.niveau === "erreur");
     assert.ok(error, `Aucune ligne de niveau « erreur ». Reçu :\n${text}`);
     assert.match(JSON.stringify(error), /Index corrompu/, "La ligne d'erreur ne dit pas ce qu'a répondu le service des clics : il faudra deviner.");
     assert.equal(error.trace, trace, "La ligne d'erreur doit porter l'identifiant de la trace : c'est lui qui la relie au reste.");
+  });
+
+  it("un service des clics injoignable est aussi expliqué dans les journaux", async () => {
+    const port = await freePort();
+    const alone = launch(join(import.meta.dirname, "serveur.ts"), { PORT: String(port), CLICS_URL: `http://127.0.0.1:${await freePort()}`, JETON_ADMIN: TOKEN });
+    try {
+      await waitForPort(alone, port);
+      const res = await fetch(`http://127.0.0.1:${port}/liens/cours/statistiques`);
+      await res.arrayBuffer();
+      assert.equal(res.status, 502, "Le service des clics ne répond pas du tout : le client doit recevoir un statut 502, comme quand il répond mal.");
+      await sleep(150);
+      assert.match(`${alone.stdout()}${alone.stderr()}`, /"niveau":\s*"erreur"/, "Le service des clics est injoignable, et aucune ligne de niveau « erreur » ne le dit.");
+    } finally {
+      await alone.kill();
+    }
   });
 
   it("les mesures comptent les requêtes par route et par statut", async () => {
@@ -116,12 +132,12 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
   });
 
   it("la durée est mesurée par un histogramme", async () => {
-    await get("/cours");
+    await get("/liens/cours/statistiques");
     const samples = await metrics();
-    const buckets = samples.filter(({ name, labels }) => name === "http_duree_secondes_bucket" && labels.route === "/:code");
+    const buckets = samples.filter(({ name, labels }) => name === "http_duree_secondes_bucket" && labels.route === "/liens/:code/statistiques");
     assert.ok(buckets.length >= 4, "http_duree_secondes doit être un histogramme, avec une étiquette « route » et plusieurs bornes.");
-    const fast = buckets.filter(({ labels }) => Number(labels.le) <= 0.1).map(({ value }) => value);
-    assert.ok(Math.max(0, ...fast) > 0, "Une redirection prend quelques millisecondes : aucune n'est comptée sous 0,1. L'unité est la seconde.");
+    const fast = buckets.filter(({ labels }) => Number(labels.le) <= 1).map(({ value }) => value);
+    assert.ok(Math.max(0, ...fast) > 0, "Ces statistiques arrivent en quelques dizaines de millisecondes, mais aucune requête n'est comptée sous 1. L'unité est la seconde.");
   });
 
   it("mille codes différents ne créent pas mille séries", async () => {
@@ -141,7 +157,7 @@ describe("TP 8.1 · Un service qui raconte ce qu'il fait", () => {
     assert.ok(sent, "Le service des clics n'a pas reçu d'en-tête « traceparent » valide.");
     assert.equal(sent, trace, "Le service des clics a reçu une autre trace : impossible de relier les deux services.");
     assert.notEqual(span, "b7ad6b7169203331", "Votre service est une étape de plus dans la trace : il a son propre identifiant d'étape.");
-    assert.equal(entries[0]?.trace, trace);
+    assert.equal(entries[0]?.trace, trace, "La ligne de journal doit porter la trace reçue, et non une nouvelle.");
   });
 
   it("sans trace reçue, chaque requête commence la sienne", async () => {

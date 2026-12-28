@@ -40,8 +40,8 @@ describe("TP 8.3 · Tenir la charge, tenir le budget", () => {
     }
     assert.deepEqual(sizes, [20, 20, 10], "50 liens : deux pages de 20, puis une de 10, et « suivant » vaut null à la fin.");
     const expected = Array.from({ length: 50 }, (_, i) => i * 200 + 7).map((i) => ({ code: `lien-${String(i).padStart(5, "0")}`, url: `https://example.com/${i}`, clics: (i * 7919) % 1000 }));
-    assert.deepEqual(all, expected);
-    assert.deepEqual(await page("client-inconnu"), { liens: [], suivant: null });
+    assert.deepEqual(all, expected, "Les liens doivent rester les mêmes, dans le même ordre, avec les mêmes nombres de clics.");
+    assert.deepEqual(await page("client-inconnu"), { liens: [], suivant: null }, "Un client sans lien reçoit une page vide, et « suivant » vaut null.");
   });
 
   it("une page coûte moins de 100 unités", async () => {
@@ -50,6 +50,7 @@ describe("TP 8.3 · Tenir la charge, tenir le budget", () => {
   });
 
   it("avec 40 utilisateurs, 95 % des pages arrivent en moins de 250 ms", async () => {
+    // Un garde-fou, volontairement large : une solution qui respecte le prix d'une page y arrive. Ne pas durcir le seuil.
     // Trois essais au plus : un poste occupé à autre chose peut fausser une mesure.
     let failure = "";
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -68,7 +69,7 @@ describe("TP 8.3 · Tenir la charge, tenir le budget", () => {
     const start = performance.now();
     const answers = await Promise.all(Array.from({ length: 50 }, () => fetch(`${url}/clients/client-1/liens`, { signal: AbortSignal.timeout(1000) }).catch(() => undefined)));
     assert.ok(answers.every(Boolean), "La base met 5 secondes à répondre, et les utilisateurs attendent avec elle. Mieux vaut un refus rapide.");
-    assert.ok(performance.now() - start < 1200);
+    assert.ok(performance.now() - start < 1200, "Chaque utilisateur doit recevoir une réponse en moins d'une seconde.");
     assert.ok(answers.every((res) => res?.status === 503 && res.headers.has("retry-after")), "Le statut attendu est 503, avec un en-tête « Retry-After » : le problème est passager.");
   });
 

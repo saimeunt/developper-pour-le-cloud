@@ -36,6 +36,6 @@ export default {
 
   /** Appelée chaque nuit par la plateforme. `scheduledTime` : l'heure prévue, en millisecondes. */
   async scheduled(_event: { scheduledTime: number }, _env: Env): Promise<void> {
-    // À compléter : écrire tous les liens, en JSON, dans SAUVEGARDES.
+    // À compléter : écrire tous les liens, en JSON, dans le stockage objet (Backups).
   },
 };

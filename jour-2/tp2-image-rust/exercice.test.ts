@@ -52,7 +52,7 @@ describe("TP 2.2 · Image du service Rust", () => {
       const recompiled = /Compiling (?:tokio|axum|redis) v/;
       const { code, output } = await tryDocker(["build", "--progress=plain", "--output", "type=cacheonly", copy.dir], { stopOn: recompiled });
       assert.doesNotMatch(output, recompiled, "Les dépendances sont recompilées à chaque modification du code. Compilez-les dans une couche à part, avant de copier src.");
-      assert.equal(code, 0, output);
+      assert.equal(code, 0, `La construction échoue après une modification de src/main.rs :\n${output}`);
     } finally {
       await copy.remove();
     }

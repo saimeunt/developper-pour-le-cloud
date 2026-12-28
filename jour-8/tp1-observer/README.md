@@ -15,7 +15,7 @@ Compléter `serveur.ts`. `mesures.ts`, `traces.ts` et `clics.ts` sont fournis.
    ```
 
    D'autres champs sont permis. `route` est le modèle de la route (`/:code`, `/liens/:code/statistiques`…), pas l'adresse demandée.
-2. Quand le service des clics répond mal, une ligne de plus, de niveau `erreur`, dit ce qu'il a répondu et porte la même `trace`. Le client, lui, ne reçoit aucun détail interne.
+2. Quand le service des clics répond mal, ou ne répond pas, le client reçoit un statut 502. Une ligne de plus, de niveau `erreur`, dit ce qui s'est passé (la réponse reçue, s'il y en a une) et porte la même `trace`. Le client, lui, ne reçoit aucun détail interne.
 3. Aucun secret n'apparaît, ni dans les journaux, ni dans les mesures.
 
 **Les mesures**, sur `GET /metrics`

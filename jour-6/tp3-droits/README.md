@@ -1,4 +1,4 @@
-# TP 6.3 · Droits et secrets (75 minutes)
+# TP 6.3 · Droits et secrets (70 minutes)
 
 Tout fonctionne en production, mais chaque service a tous les droits sur tous les buckets. Et le mot de passe de la base est écrit en clair dans l'état d'OpenTofu.
 
@@ -22,7 +22,7 @@ Modifier `main.tf`.
 node verifier.ts 6.3
 ```
 
-Les tests agissent avec l'identité de chaque service, et le simulateur contrôle vraiment les droits. À la main :
+Les tests agissent avec l'identité de chaque service, et le simulateur contrôle vraiment les droits. À la main, repartez de zéro (`node jour-6/atelier.ts arreter`). L'atelier, lui, **ne contrôle pas** les droits : seuls les tests le font.
 
 ```sh
 node jour-6/atelier.ts tp3-droits init

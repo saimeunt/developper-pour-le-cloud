@@ -2,7 +2,7 @@
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { docker, tryDocker } from "../outils/docker.ts";
+import { buildOnce, docker, tryDocker } from "../outils/docker.ts";
 import { sleep } from "../outils/service.ts";
 
 /** Le mot de passe du registre des tests. Il n'arrive dans un workflow que par `secrets.REGISTRE_MOT_DE_PASSE`. */
@@ -10,8 +10,11 @@ export const PASSWORD = "mot-de-passe-du-tp";
 const HTPASSWD = "ci:$2y$05$2sl/dhEdizmYM7Xh5dBU2O0FtQr2UJH9af4AhFgWzLKL6W04r5QSS";
 const PROJECT = "/depot";
 
-/** Construit la machine d'intégration : long la première fois, immédiat ensuite. */
-export const buildImage = () => docker(["build", "-q", "-t", "cours-ci", "-f", join(import.meta.dirname, "image/Dockerfile"), import.meta.dirname]);
+/** Construit la machine d'intégration : long la première fois, inutile ensuite. */
+export const buildImage = () => {
+  const [dockerfile = "", ...packages] = ["image/Dockerfile", "projet/package.json", "projet/package-lock.json"].map((file) => join(import.meta.dirname, file));
+  return buildOnce("cours-ci", [dockerfile, ...packages], ["-f", dockerfile, import.meta.dirname]);
+};
 
 export interface Run {
   ok: boolean;
@@ -64,6 +67,11 @@ export class Bench {
   async stop(): Promise<void> {
     await tryDocker(["rm", "-f", "-v", `${this.name}-ci`, `${this.name}-registre`]);
     await this.clean();
+    await this.#forgetImages();
+  }
+
+  /** Supprime du poste les images du projet, mais pas du registre : sur GitHub, chaque workflow part d'une machine vide. */
+  async #forgetImages(): Promise<void> {
     if (!this.registry) return;
     const images = (await docker(["images", "--format", "{{.Repository}}:{{.Tag}}"])).split("\n").filter((image) => image.startsWith(`${this.registry}/`));
     if (images.length > 0) await tryDocker(["rmi", "-f", ...images]);
@@ -109,6 +117,7 @@ export class Bench {
     }[event];
     // Un job à la fois : act échoue parfois quand deux jobs préparent la même action au même instant.
     const options = ["-W", `.github/workflows/${file}`, "-e", "/tmp/evenement.json", "-P", "ubuntu-latest=cours-ci", "--pull=false", "--action-offline-mode", "--concurrent-jobs", "1", "--var", `REGISTRE=${this.registry}`, "-s", `REGISTRE_MOT_DE_PASSE=${PASSWORD}`];
+    await this.#forgetImages();
     await this.sh(`printf '%s' '${JSON.stringify(payload)}' > /tmp/evenement.json`);
     const { code, output } = await tryDocker(["exec", "-w", PROJECT, `${this.name}-ci`, "act", event, ...options]);
     if (/Could not find any stages to run/.test(output)) throw new Error(`Aucun job de ${file} ne se lance pour l'événement « ${event} ».`);
@@ -135,8 +144,18 @@ export class Bench {
   /** La réponse de GET /version de l'image publiée `liens:tag`. */
   async version(tag: string): Promise<string> {
     await this.sh(`echo ${PASSWORD} | docker login ${this.registry} -u ci --password-stdin 2>/dev/null && docker pull -q ${this.registry}/liens:${tag}`);
-    const script = 'import("/app/src/serveur.ts"); setTimeout(async () => { console.log((await (await fetch("http://127.0.0.1:3000/version")).json()).version); process.exit(); }, 500)';
-    return docker(["run", "--rm", `${this.registry}/liens:${tag}`, "node", "-e", script]);
+    // Le service met un instant à démarrer, davantage sur un poste occupé.
+    const script = `import("/app/src/serveur.ts");
+      for (let essai = 0; ; essai++) {
+        try {
+          console.log((await (await fetch("http://127.0.0.1:3000/version")).json()).version);
+          process.exit();
+        } catch (error) {
+          if (essai >= 50) throw error;
+          await new Promise((suite) => setTimeout(suite, 200));
+        }
+      }`;
+    return docker(["run", "--rm", `${this.registry}/liens:${tag}`, "node", "--input-type=module", "-e", script]);
   }
 }
 

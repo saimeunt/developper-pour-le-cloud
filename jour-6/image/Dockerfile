@@ -1,7 +1,7 @@
 # Fourni : OpenTofu, avec ses fournisseurs déjà téléchargés. `tofu init` n'a plus besoin d'Internet.
 FROM ghcr.io/opentofu/opentofu:1.13.13-minimal AS tofu
 
-FROM alpine:3
+FROM alpine:3.25.1
 RUN apk add --no-cache curl
 COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 WORKDIR /telechargement

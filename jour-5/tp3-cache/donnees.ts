@@ -43,6 +43,18 @@ export class Database {
   }
 }
 
+/** Le stockage objet des sauvegardes. */
+export class Backups {
+  readonly #bucket: Env["SAUVEGARDES"];
+  constructor(env: Env) {
+    this.#bucket = env.SAUVEGARDES;
+  }
+  /** Écrit l'objet `key`, ou le remplace. */
+  async write(key: string, content: string): Promise<void> {
+    await this.#bucket.put(key, content);
+  }
+}
+
 /** Le cache : des textes, rangés par clé. Chaque méthode peut lever une erreur. */
 export class Cache {
   readonly #env: Env;

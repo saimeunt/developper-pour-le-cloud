@@ -1,5 +1,5 @@
 # Fourni : une machine qui exécute les workflows de GitHub Actions sur votre poste, grâce à `act`.
-# Construire depuis jour-7/ : docker build -t cours-ci -f image/Dockerfile .
+# Construire, depuis le dossier des exercices : node jour-7/atelier.ts preparer
 FROM docker:29-cli AS docker
 
 FROM node:24

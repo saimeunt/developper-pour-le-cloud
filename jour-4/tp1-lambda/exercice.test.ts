@@ -10,9 +10,9 @@ const dir = join(import.meta.dirname, "../fonction");
 const image = `exercice-4-1-${process.pid}`;
 let container: Container | undefined;
 
-const send = async (method: string, path: string, body?: string | Buffer) => {
+const send = async (method: string, path: string, body?: string | Buffer, type?: string) => {
   assert.ok(container, "La fonction n'a pas démarré.");
-  return invoke(container.url, toEvent(method, path, body));
+  return invoke(container.url, toEvent(method, path, body, type));
 };
 
 describe("TP 4.1 · Une fonction", () => {
@@ -28,6 +28,7 @@ describe("TP 4.1 · Une fonction", () => {
         await sleep(100);
       }
     }
+    throw new Error(`La fonction ne répond pas. Les logs du conteneur :\n${(await tryDocker(["logs", container.id])).output.trim() || "(rien)"}`);
   });
   after(async () => {
     if (container) await tryDocker(["rm", "-f", container.id]);
@@ -37,8 +38,8 @@ describe("TP 4.1 · Une fonction", () => {
   testContract(send, async () => ((await tryDocker(["logs", container!.id])).output.match(/Catalogue chargé/g) ?? []).length);
 
   it("accepte un corps encodé en base64", async () => {
-    const reply = await send("POST", "/nettoyer", Buffer.from(JSON.stringify({ url: "https://exemple.fr/?fbclid=1" })));
+    const reply = await send("POST", "/nettoyer", Buffer.from(JSON.stringify({ url: "https://exemple.fr/?fbclid=1" })), "application/octet-stream");
     assert.equal(reply.status, 200, "La passerelle encode parfois le corps en base64 : lisez le champ isBase64Encoded de l'événement.");
-    assert.deepEqual(JSON.parse(reply.body), { url: "https://exemple.fr/", retires: ["fbclid"] });
+    assert.deepEqual(JSON.parse(reply.body), { url: "https://exemple.fr/", retires: ["fbclid"] }, "La fonction doit renvoyer la réponse du cœur, en JSON : l'adresse nettoyée et les paramètres retirés.");
   });
 });

@@ -25,7 +25,7 @@ node jour-6/atelier.ts tp1-decrire init
 node jour-6/atelier.ts tp1-decrire apply -var environnement=dev
 ```
 
-Lisez le plan avant de répondre `yes`. Relancez ensuite la même commande : que propose-t-elle ?
+Lisez le plan avant de répondre `yes`. Relancez ensuite la même commande : que propose-t-elle ? Puis lancez `plan -var environnement=prod`, **sans l'appliquer** : pourquoi OpenTofu veut-il détruire `dev` ?
 
 ## Indices
 
@@ -37,5 +37,5 @@ Lisez le plan avant de répondre `yes`. Relancez ensuite la même commande : que
 
 ## Pour aller plus loin
 
-- Ajoutez l'étiquette `environnement` à toutes les ressources, en l'écrivant une seule fois.
+- Ajoutez l'étiquette `environnement` à toutes les ressources, en l'écrivant une seule fois (pour cette piste, vous pouvez modifier `fournisseurs.tf`).
 - Changez la clé `lien` en `code` et regardez le plan. Que deviendraient les clics ?

@@ -13,7 +13,7 @@ export function testContract(send: (method: string, path: string, body?: string)
     const reply = await clean("https://exemple.fr/été?id=1&utm_source=lettre&fbclid=abc");
     assert.equal(reply.status, 200, `Statut ${reply.status}, corps : ${reply.body}`);
     assert.match(reply.type, /^application\/json/, "L'en-tête content-type doit annoncer du JSON.");
-    assert.deepEqual(JSON.parse(reply.body), { url: "https://exemple.fr/%C3%A9t%C3%A9?id=1", retires: ["utm_source", "fbclid"] });
+    assert.deepEqual(JSON.parse(reply.body), { url: "https://exemple.fr/%C3%A9t%C3%A9?id=1", retires: ["utm_source", "fbclid"] }, "La réponse doit être celle du cœur, en JSON : l'adresse nettoyée et les paramètres retirés.");
   });
 
   it("lit la liste des paramètres dans la configuration", async () => {
@@ -31,7 +31,7 @@ export function testContract(send: (method: string, path: string, body?: string)
   });
 
   it("charge le catalogue une fois par instance, et non à chaque requête", async () => {
-    assert.equal((await clean("https://exemple.fr/")).status, 200);
+    assert.equal((await clean("https://exemple.fr/")).status, 200, "POST /nettoyer doit répondre 200 pour une adresse valide.");
     const before = await countLoads();
     assert.ok(before > 0, "Le catalogue n'a jamais été chargé : l'adaptateur appelle-t-il createApp ?");
     for (let i = 0; i < 4; i++) await clean("https://exemple.fr/");

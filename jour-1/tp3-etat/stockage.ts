@@ -1,6 +1,6 @@
 /**
  * Fourni, ne pas modifier. Un petit service de stockage clé-valeur, qui tourne dans son propre processus :
- * il joue le rôle d'une base managée. Les jours suivants, un vrai Redis ou PostgreSQL prendra sa place.
+ * il joue le rôle d'une base managée. Les jours suivants, un vrai Valkey ou PostgreSQL prendra sa place.
  *
  *   PUT  /valeurs/:cle      corps = la valeur (texte)  → 204
  *   GET  /valeurs/:cle                                 → 200 et la valeur, ou 404

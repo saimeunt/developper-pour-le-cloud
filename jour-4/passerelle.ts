@@ -14,18 +14,22 @@ export interface HttpReply {
   body: string;
 }
 
-/** Un événement au format 2.0. `body` en octets : encodé en base64, comme pour un contenu qui n'est pas du texte. */
-export function toEvent(method: string, path: string, body?: string | Buffer) {
+/** Le texte et le JSON passent tels quels ; tout le reste, formulaires compris, est encodé en base64. */
+const isText = (type: string) => /^(text\/|application\/json\b)/i.test(type);
+
+/** Un événement au format 2.0. `type` : l'en-tête content-type de la requête. */
+export function toEvent(method: string, path: string, body?: string | Buffer, type = "application/json") {
   const url = new URL(path, "http://passerelle");
+  const encoded = body !== undefined && !isText(type);
   return {
     version: "2.0",
     routeKey: "$default",
     rawPath: url.pathname,
     rawQueryString: url.search.slice(1),
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": type },
     requestContext: { requestId: randomUUID(), stage: "$default", http: { method, path: url.pathname, protocol: "HTTP/1.1", sourceIp: "127.0.0.1" } },
-    ...(body === undefined ? {} : { body: body.toString(typeof body === "string" ? undefined : "base64") }),
-    isBase64Encoded: Buffer.isBuffer(body),
+    ...(body === undefined ? {} : { body: Buffer.from(body).toString(encoded ? "base64" : "utf8") }),
+    isBase64Encoded: encoded,
   };
 }
 
@@ -46,9 +50,9 @@ if (import.meta.main) {
   createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
-    const body = Buffer.concat(chunks).toString();
+    const body = Buffer.concat(chunks);
     try {
-      const reply = await invoke(functionUrl, toEvent(req.method ?? "GET", req.url ?? "/", body || undefined));
+      const reply = await invoke(functionUrl, toEvent(req.method ?? "GET", req.url ?? "/", body.length > 0 ? body : undefined, req.headers["content-type"]));
       res.writeHead(reply.status, { "content-type": reply.type }).end(reply.body);
     } catch {
       res.writeHead(502).end(`La fonction ne répond pas sur ${functionUrl}\n`);

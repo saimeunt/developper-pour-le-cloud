@@ -17,10 +17,19 @@ interface State {
 const FILE = "/tmp/plateforme.json";
 const scenarios: Record<string, State> = {
   version: { versions: [{ numero: "1.8.0", saine: false }, { numero: "1.7.2", saine: true }, { numero: "1.7.1", saine: true }], enService: "1.8.0", base: true },
+  ancienne: { versions: [{ numero: "2.5.0", saine: false }, { numero: "2.4.0", saine: false }, { numero: "2.3.9", saine: true }], enService: "2.4.0", base: true },
+  double: { versions: [{ numero: "1.8.0", saine: false }, { numero: "1.7.2", saine: false }, { numero: "1.7.1", saine: true }], enService: "1.8.0", base: true },
   base: { versions: [{ numero: "1.8.0", saine: true }, { numero: "1.7.2", saine: true }], enService: "1.8.0", base: false },
   aucune: { versions: [{ numero: "1.8.0", saine: true }, { numero: "1.7.2", saine: true }], enService: "1.8.0", base: true },
 };
-if (!existsSync(FILE)) writeFileSync(FILE, JSON.stringify(scenarios[process.env.PANNE ?? "version"] ?? scenarios.version));
+if (!existsSync(FILE)) {
+  const scenario = scenarios[process.env.PANNE || "version"];
+  if (!scenario) {
+    console.error(`PANNE=${process.env.PANNE} n'existe pas. Au choix : ${Object.keys(scenarios).join(", ")}.`);
+    process.exit(2);
+  }
+  writeFileSync(FILE, JSON.stringify(scenario));
+}
 const state = JSON.parse(readFileSync(FILE, "utf8")) as State;
 const [command, argument = ""] = process.argv.slice(2);
 

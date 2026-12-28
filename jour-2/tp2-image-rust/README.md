@@ -10,7 +10,7 @@ Réécrire le `Dockerfile` pour que :
 
 1. l'image finale pèse **moins de 25 Mo** ;
 2. le service ne tourne **pas en root** ;
-3. `docker stop` l'arrête proprement, avec le code 0 ;
+3. `docker stop` l'arrête proprement, en moins de 5 secondes, avec le code 0 ;
 4. une modification de `src/main.rs` **ne recompile pas** les dépendances.
 
 ## Vérifier

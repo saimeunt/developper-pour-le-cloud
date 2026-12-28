@@ -3,7 +3,7 @@
 | Exercice | Sujet | Durée |
 |---|---|---|
 | [9.1](tp1-procedure/README.md) | Une procédure qui marche à 3 h du matin | 45 min |
-| [9.2](tp2-synthese/README.md) | Mettre en production | 85 min |
+| [9.2](tp2-synthese/README.md) | Mettre en production | 85 min, correction comprise |
 
 ## Avant la journée
 

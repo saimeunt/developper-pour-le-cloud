@@ -56,9 +56,13 @@ describe("TP 5.2 · Faire évoluer, sauvegarder, restaurer", () => {
     await rm(work, { recursive: true, force: true });
   });
 
-  it("la requête des statistiques ne lit plus toute la table", async () => {
-    const plan = await sql("production", `EXPLAIN ${await readFile(join(dir, "statistiques.sql"), "utf8")}`);
+  it("la requête des statistiques ne lit plus que les clics utiles", async () => {
+    const plan = await sql("production", `EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) ${await readFile(join(dir, "statistiques.sql"), "utf8")}`);
     assert.doesNotMatch(plan, /Seq Scan on clics/, `PostgreSQL parcourt encore toute la table « clics » :\n${plan}`);
+    assert.doesNotMatch(plan, /Rows Removed by Filter: [1-9]/, `PostgreSQL lit des clics, puis en écarte une partie (« Rows Removed by Filter ») : l'index ne connaît pas toutes les conditions de la requête.\n${plan}`);
+    // La première ligne « Buffers » compte tout ce que la requête a lu, en pages de 8 Ko. Il suffit d'une page par clic, au pire.
+    const pages = [...(plan.match(/Buffers: shared (.*)/)?.[1] ?? "").matchAll(/(?:hit|read)=(\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0);
+    assert.ok(pages < 200, `La requête lit ${pages} pages pour quelques dizaines de clics : dans quel ordre l'index range-t-il ses colonnes ?\n${plan}`);
   });
 
   it("les doublons ont disparu, et ne peuvent plus revenir", async () => {
@@ -67,14 +71,14 @@ describe("TP 5.2 · Faire évoluer, sauvegarder, restaurer", () => {
     const insert = "INSERT INTO clics (evenement, code, pays, instant) VALUES ('evt-1', 'lien-2', 'FR', now()) ON CONFLICT (evenement) DO NOTHING";
     const { code, output } = await tryDocker(["exec", container, "psql", "-U", "postgres", "-d", "production", "-v", "ON_ERROR_STOP=1", "-qAt", "-c", insert]);
     assert.equal(code, 0, `La base doit garantir elle-même l'unicité d'un événement :\n${output}`);
-    assert.equal(await sql("production", "SELECT count(*) FROM clics"), "200000");
+    assert.equal(await sql("production", "SELECT count(*) FROM clics"), "200000", "Un événement déjà enregistré a été ajouté une seconde fois.");
   });
 
   it("chaque lien a un propriétaire, et l'ancienne version de l'API fonctionne encore", async () => {
     assert.equal(await sql("production", "SELECT count(*) FROM liens WHERE proprietaire = 'inconnu'"), "2000", "Les liens existants doivent recevoir le propriétaire « inconnu ».");
     // Pendant une mise à jour progressive, l'ancienne version écrit et lit encore, sans connaître la colonne.
     await sql("production", "INSERT INTO liens (code, url) VALUES ('ancien', 'https://exemple.fr/ancien')");
-    assert.equal(await sql("production", "SELECT url FROM liens WHERE code = 'ancien'"), "https://exemple.fr/ancien");
+    assert.equal(await sql("production", "SELECT url FROM liens WHERE code = 'ancien'"), "https://exemple.fr/ancien", "L'ancienne version de l'API ne relit plus le lien qu'elle vient de créer.");
     const { code } = await tryDocker(["exec", container, "psql", "-U", "postgres", "-d", "production", "-v", "ON_ERROR_STOP=1", "-c", "INSERT INTO liens (code, url, proprietaire) VALUES ('vide', 'https://exemple.fr', NULL)"]);
     assert.notEqual(code, 0, "La base accepte un lien dont le propriétaire est NULL.");
   });

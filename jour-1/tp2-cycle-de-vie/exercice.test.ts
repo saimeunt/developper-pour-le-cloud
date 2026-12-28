@@ -20,14 +20,15 @@ describe("TP 1.2 · Cycle de vie", () => {
     const { url } = await start();
     const res = await fetch(`${url}/sante`);
     assert.equal(res.status, 200, "GET /sante doit répondre 200.");
-    assert.deepEqual(await res.json(), { statut: "ok" });
+    assert.deepEqual(await res.json(), { statut: "ok" }, "Le corps de la réponse doit être { \"statut\": \"ok\" }.");
   });
 
   it("écrit une ligne de log JSON par requête, et rien d'autre", async () => {
     const { service, url } = await start();
     await (await fetch(`${url}/inconnu-du-test`)).text();
     await (await fetch(`${url}/rapport`)).text();
-    await sleep(200);
+    // La ligne peut arriver un instant après la réponse.
+    for (let i = 0; i < 20 && !service.stdout().includes("/rapport"); i++) await sleep(100);
     const entries = service.stdout().split("\n").filter(Boolean).map((line) => {
       try {
         return JSON.parse(line) as Record<string, unknown>;
@@ -41,10 +42,10 @@ describe("TP 1.2 · Cycle de vie", () => {
       return found[0]!;
     };
     const missing = find("/inconnu-du-test");
-    assert.equal(missing.methode, "GET");
+    assert.equal(missing.methode, "GET", "« methode » doit être la méthode HTTP de la requête.");
     assert.equal(missing.statut, 404, "« statut » doit être le code HTTP envoyé, sous forme de nombre.");
     const report = find("/rapport");
-    assert.equal(report.statut, 200);
+    assert.equal(report.statut, 200, "« statut » doit être le code HTTP envoyé, sous forme de nombre.");
     assert.equal(typeof report.duree_ms, "number", "« duree_ms » doit être un nombre.");
     assert.ok((report.duree_ms as number) >= 900, `/rapport dure environ une seconde, or duree_ms vaut ${report.duree_ms}.`);
   });

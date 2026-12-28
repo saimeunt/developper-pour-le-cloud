@@ -6,18 +6,18 @@ Un lien est créé une fois et visité des milliers de fois. Le Worker de dépar
 |---|---|---|
 | Base SQL, qui fait foi | D1 | `Database` |
 | Cache clé-valeur | KV | `Cache` |
-| Stockage objet | R2 | `env.SAUVEGARDES` |
+| Stockage objet | R2 | `Backups` |
 
 ## À faire
 
 Compléter `worker.ts` (`donnees.ts` est fourni) :
 
-1. un lien visité plusieurs fois n'est lu qu'**une fois** en base ;
+1. un lien visité plusieurs fois n'est lu qu'**une fois** en base. Passez toujours par `Database` : les tests comptent ses lectures ;
 2. une modification ou une suppression est visible à la visite suivante ;
 3. un code **inconnu** demandé en boucle n'interroge la base qu'une fois. S'il est créé ensuite, il fonctionne aussitôt ;
 4. tout ce qui est dans le cache finit par expirer ;
 5. cache en panne, le service continue ;
-6. `scheduled` écrit chaque nuit tous les liens dans l'objet `liens/AAAA-MM-JJ.json`, sous la forme `[{ "code": "…", "url": "…" }]`. La date est celle de `scheduledTime`.
+6. `scheduled` écrit chaque nuit tous les liens dans l'objet `liens/AAAA-MM-JJ.json`, sous la forme `[{ "code": "…", "url": "…" }]`. La date est celle de `scheduledTime`, en temps universel (UTC).
 
 ## Vérifier
 
@@ -38,7 +38,7 @@ curl -i http://localhost:8787/cours
 curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+3+*+*+*"
 ```
 
-Le terminal du Worker affiche chaque lecture en base.
+Le terminal du Worker affiche chaque lecture en base. Sous Windows, lancez ces commandes dans WSL : PowerShell transforme les guillemets du `-d`.
 
 ## Indices
 
