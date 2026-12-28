@@ -84,7 +84,7 @@ describe("TP 4.2 · Le même code sur Cloudflare Workers", () => {
     assert.equal(await received(), before, "Le journal a reçu une demande refusée : seuls les nettoyages réussis (statut 200) l'intéressent.");
   });
 
-  // Un garde-fou : le test précédent refuse déjà les solutions qui attendent le journal.
+  // Un garde-fou : le test « prévient le journal, sans faire attendre l'utilisateur » refuse déjà les solutions qui attendent le journal.
   it("répond même si le journal est en panne", async () => {
     await docker(["stop", "-t", "0", `${name}-journal`]);
     const reply = await send("POST", "/nettoyer", JSON.stringify({ url: "https://exemple.fr/" }));

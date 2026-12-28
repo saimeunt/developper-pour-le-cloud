@@ -35,7 +35,7 @@ Les scripts trouvent le conteneur par la variable `CONTENEUR`. Dans `jour-5/tp2-
 
 ```sh
 docker exec base-cours createdb -U postgres essai
-export CONTENEUR=base-cours          # PowerShell : $env:CONTENEUR = "base-cours"
+export CONTENEUR=base-cours
 node migrer.ts essai
 node sauvegarder.ts essai essai.dump
 ```

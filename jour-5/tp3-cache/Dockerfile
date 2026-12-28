@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 ENV CF_SEND_TELEMETRY=false WRANGLER_SEND_METRICS=false CI=true
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund && npm cache clean --force
 COPY *.ts ./
 COPY migrations migrations
 RUN npx cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local

@@ -21,4 +21,4 @@ docker pull registry:3
 docker pull alpine:3
 ```
 
-Pour libérer l'espace disque après le cours : `docker image rm` suivi du nom de l'image, et `docker builder prune` pour le cache de construction.
+Pour libérer l'espace disque, après le jour 3 (il reconstruit vos deux images à partir du cache) : `docker image rm` suivi du nom de l'image, et `docker builder prune` pour le cache de construction.

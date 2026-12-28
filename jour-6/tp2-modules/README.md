@@ -49,4 +49,4 @@ node jour-6/atelier.ts tp2-modules plan
 
 - Les blocs `moved` et `import` peuvent-ils être supprimés une fois appliqués ? Et si un collègue a une vieille version de l'état ?
 - Les deux modules ont la même interface. Qu'est-ce qui reste différent entre les deux fournisseurs ?
-- Écrivez un troisième module de même interface, `stockage-azure` (<https://search.opentofu.org/provider/hashicorp/azurerm/latest>, ressources `azurerm_storage_account` et `azurerm_storage_container`). Ne l'appliquez pas : l'atelier ne simule pas Azure. Quelles variables manquent à votre interface ?
+- Écrivez un troisième module de même interface, `stockage-azure` (<https://search.opentofu.org/provider/hashicorp/azurerm/latest>, ressources `azurerm_storage_account` et `azurerm_storage_container`). Ne l'appelez pas depuis `main.tf` : l'atelier ne contient pas le fournisseur `azurerm`, et `init` échouerait. Quelles variables manquent à votre interface ?

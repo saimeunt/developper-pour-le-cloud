@@ -9,10 +9,10 @@ Modifier `serveur.ts` pour lire la configuration dans les variables d'environnem
 | Variable | Rôle | Si elle est absente |
 |---|---|---|
 | `PORT` | Port d'écoute, entier de 1 à 65535 | 3000 |
-| `BASE_URL` | Début des liens courts renvoyés | `http://localhost:<PORT>` |
+| `BASE_URL` | Début des liens courts renvoyés, adresse complète (`https://…`) | `http://localhost:<PORT>` |
 | `ADMIN_TOKEN` | Jeton exigé pour supprimer un lien | **le service refuse de démarrer** (de même si elle est vide) |
 
-Une configuration absente ou invalide doit arrêter le service **au démarrage**, avec un code de sortie différent de 0 et un message sur la sortie d'erreur qui **nomme la variable** fautive. Le jeton ne doit jamais apparaître dans les logs.
+Une valeur invalide, ou un `ADMIN_TOKEN` absent, doit arrêter le service **au démarrage**, avec un code de sortie différent de 0 et un message sur la sortie d'erreur qui **nomme la variable** fautive. Le jeton ne doit jamais apparaître dans les logs.
 
 ## Vérifier
 

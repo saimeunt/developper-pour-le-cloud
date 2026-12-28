@@ -66,6 +66,10 @@ describe("TP 1.1 · Configuration", () => {
     for (const port of ["abc", "70000", "0"]) await refusesToStart({ PORT: port, ADMIN_TOKEN: TOKEN }, "PORT");
   });
 
+  it("refuse de démarrer si BASE_URL n'est pas une adresse complète", async () => {
+    for (const base of ["pas une adresse", "go.exemple.fr"]) await refusesToStart({ PORT: String(await freePort()), ADMIN_TOKEN: TOKEN, BASE_URL: base }, "BASE_URL");
+  });
+
   it("n'écrit jamais le jeton dans les logs", async () => {
     const { service, url } = await start();
     await create(url);

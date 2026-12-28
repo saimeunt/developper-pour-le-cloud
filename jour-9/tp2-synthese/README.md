@@ -53,11 +53,12 @@ Si le port 3000 est pris, ajoutez `PORT_API=3100` dans `.env`. À la fin : `dock
 - Une même image peut servir à deux services, avec des commandes différentes.
 - Valkey écrit de temps en temps ses données sur le disque. Que perd-on entre deux fois ? Cherchez *append-only file*.
 - Dans `compose.yaml` : `restart` choisit que faire d'un conteneur arrêté, `mem_limit` borne sa mémoire, et `${VARIABLE:?message}` refuse de démarrer sans la variable.
-- Vos propres réponses des jours 2, 5 et 8 sont permises, et même conseillées. Attention, certains noms ont changé : `JETON_ADMIN` remplace `ADMIN_TOKEN`, et `STOCKAGE`, de la forme `hôte:port`, remplace `REDIS_URL`.
+- Vos propres réponses des jours 2, 5 et 8 sont permises, et même conseillées. Attention, certains noms ont changé : `JETON_ADMIN` remplace `ADMIN_TOKEN`, et `STOCKAGE`, de la forme `hôte:port`, remplace `REDIS_URL`. La route des statistiques est `/liens/:code/statistiques` (`/stats` au jour 2), `/sante` répond `etat` au lieu de `statut`, et l'API fait elle-même la redirection : le service en Rust n'est plus là.
 
 ## Pour aller plus loin
 
-- Écrivez l'ADR du choix de Valkey pour garder les liens. Quelles conséquences acceptez-vous ?
+- Écrivez l'ADR d'un autre choix du projet : compter les clics par une file, plutôt que dans l'API. Quelles conséquences acceptez-vous ?
+- Dans une copie de `service/`, faites voyager la trace du TP 8.1 dans les messages de la file des clics, de l'API au compteur.
 - Écrivez l'entrée du journal des versions qui annonce cette mise en production.
 - Ajoutez une sauvegarde quotidienne, et essayez de la restaurer. Reportez-la ensuite sur le schéma C4 des conteneurs vu en cours.
 - Décrivez le stockage des sauvegardes avec OpenTofu, comme au jour 6.

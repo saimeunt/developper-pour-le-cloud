@@ -10,7 +10,7 @@ Aucun compte GitHub n'est nécessaire : vos workflows s'exécutent sur votre pos
 
 ## Avant la journée
 
-Node.js 24 ou plus récent et Docker, comme les jours précédents. Préparez les images à l'avance (environ 1,5 Go), depuis le dossier des exercices :
+Node.js 24 ou plus récent et Docker, comme les jours précédents. Préparez les images à l'avance (environ 600 Mo une fois décompressées), depuis le dossier des exercices :
 
 ```sh
 docker pull registry:3

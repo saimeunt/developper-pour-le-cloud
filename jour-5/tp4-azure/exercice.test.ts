@@ -54,7 +54,7 @@ describe("TP 5.4 · Le même service sur Azure Blob Storage", () => {
   });
   after(async () => {
     await service?.kill();
-    await tryDocker(["rm", "-f", name]);
+    await tryDocker(["rm", "-f", "-v", name]);
   });
 
   it("le client envoie l'image directement au stockage, puis la relit", async () => {
@@ -73,9 +73,12 @@ describe("TP 5.4 · Le même service sur Azure Blob Storage", () => {
   });
 
   it("deux envois n'écrasent jamais la même image", async () => {
-    const [a, b] = [await askUpload("image/png", 10), await askUpload("image/png", 10)];
-    assert.notEqual(a.cle, b.cle, "Deux demandes identiques reçoivent la même clé : le second client remplacerait l'image du premier.");
-    assert.match(a.cle, /^apercus\/.{16,}/, "La clé doit commencer par « apercus/ » et être impossible à deviner.");
+    const keys = [(await askUpload("image/png", 10)).cle, (await askUpload("image/png", 10)).cle, (await askUpload("image/png", 10)).cle];
+    assert.equal(new Set(keys).size, 3, "Deux demandes identiques reçoivent la même clé : le second client remplacerait l'image du premier.");
+    for (const key of keys) assert.match(key, /^apercus\/.{16,}/, "La clé doit commencer par « apercus/ » et être impossible à deviner.");
+    // Une date ou un compteur ne change que de quelques caractères d'une demande à l'autre ; le hasard en change beaucoup.
+    const changing = [...keys[0]!].filter((character, i) => keys.some((key) => key[i] !== character)).length;
+    assert.ok(changing >= 8, `Trois clés demandées à la suite se ressemblent trop, la suivante se devine :\n${keys.join("\n")}`);
   });
 
   it("l'API n'accepte que des images PNG, JPEG ou WebP, de 1 Mo au plus", async () => {
@@ -84,6 +87,9 @@ describe("TP 5.4 · Le même service sur Azure Blob Storage", () => {
       [{ type: "text/html", taille: 100 }, "une page HTML"],
       [{ type: "image/png", taille: 1_000_001 }, "plus de 1 Mo"],
       [{ type: "image/png", taille: 0 }, "une taille nulle"],
+      [{ type: "image/png", taille: -1 }, "une taille négative"],
+      [{ type: "image/png", taille: 1.5 }, "une taille qui n'est pas un nombre entier"],
+      [{ type: "image/png", taille: "100" }, "une taille qui n'est pas un nombre"],
       [{ type: "image/png" }, "une taille absente"],
     ] as const) assert.equal((await ask(body)).status, 400, `Il faut refuser ${reason}.`);
   });

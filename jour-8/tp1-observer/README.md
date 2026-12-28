@@ -4,7 +4,7 @@ Le raccourcisseur fonctionne. Mais quand il ne fonctionne pas, ses journaux dise
 
 ## À faire
 
-Compléter `serveur.ts`. `mesures.ts`, `traces.ts` et `clics.ts` sont fournis.
+Compléter `serveur.ts`. `mesures.ts`, `traces.ts` et `clics.ts` sont fournis. Des noms ont changé depuis les premiers jours : `JETON_ADMIN` remplace `ADMIN_TOKEN`, et `/liens/:code/statistiques` remplace `/liens/:code/stats`.
 
 **Les journaux**
 
@@ -40,7 +40,7 @@ Pour voir vos traces dans Jaeger, depuis le dossier des exercices :
 docker run --rm -d --name jaeger -p 127.0.0.1:16686:16686 -p 127.0.0.1:4318:4318 jaegertracing/jaeger:2.23.0
 ```
 
-Puis, dans deux terminaux (sous Windows, utilisez Git Bash ou WSL) :
+Puis, dans deux terminaux (sous Windows, dans WSL) :
 
 ```sh
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 PORT=3081 node jour-8/tp1-observer/clics.ts

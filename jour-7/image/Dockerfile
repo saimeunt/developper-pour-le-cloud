@@ -2,7 +2,9 @@
 # Construire, depuis le dossier des exercices : node jour-7/atelier.ts preparer
 FROM docker:29-cli AS docker
 
-FROM node:24
+FROM node:24-slim
+# L'image « slim » n'a ni git, ni curl, ni autorités de certification.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git && rm -rf /var/lib/apt/lists/*
 RUN case "$(uname -m)" in x86_64) a=x86_64 n=x64 ;; *) a=arm64 n=arm64 ;; esac \
  && curl -fsSL "https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_$a.tar.gz" | tar -xz -C /usr/local/bin act \
  && v="$(node -p process.versions.node)" \
